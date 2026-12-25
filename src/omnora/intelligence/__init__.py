@@ -43,6 +43,16 @@ from omnora.intelligence.test_results import (
     result_report_to_json,
 )
 
+from omnora.intelligence.tool_reports import (
+    CoverageReport,
+    LintDiagnostic,
+    RuffLintReport,
+    coverage_report_to_dict,
+    parse_coverage_xml_report,
+    parse_ruff_json_report,
+    ruff_report_to_dict,
+)
+
 __all__ = [
     "DependencyGraphReport",
     "DuplicateCodeGroup",
@@ -60,6 +70,9 @@ __all__ = [
     "TestDiscoveryReport",
     "TestFile",
     "TestResultReport",
+    "CoverageReport",
+    "LintDiagnostic",
+    "RuffLintReport",
     "analyze_python_imports",
     "analyze_python_patterns",
     "analyze_python_project",
@@ -73,4 +86,8 @@ __all__ = [
     "project_health_to_sarif",
     "result_report_to_dict",
     "result_report_to_json",
+    "coverage_report_to_dict",
+    "parse_coverage_xml_report",
+    "parse_ruff_json_report",
+    "ruff_report_to_dict",
 ]
