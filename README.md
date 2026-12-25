@@ -72,6 +72,16 @@ omnora find-duplicates ./path/to/project
 
 The detector compares function-body structure while normalizing local variable names and literal values. It ignores small bodies, skips syntax-error files and common generated/vendor directories, and applies file-count, file-size, and result-group limits. Results are similarity candidates for manual review, not proof that functions are behaviorally identical. Analysis is local, read-only, and never executes or uploads source files.
 
+## Combined project health report
+
+Generate a single explainable report from the source inventory, Python maintainability signals, and structural duplicate-code candidates:
+
+```bash
+omnora report ./path/to/project
+```
+
+The report combines counts and evidence-backed review suggestions. It intentionally does not assign a single quality score: findings are limited signals, not a definitive judgment of code quality. It is read-only, bounded by the same file-count and file-size limits, and does not execute or upload source files.
+
 ## Current capabilities
 
 - Python package and command-line interface.
@@ -83,7 +93,7 @@ The detector compares function-body structure while normalizing local variable n
 - Structured, read-only runtime diagnostics.
 - Metadata-only module registry with API-version checks.
 - Explicit-path, bounded, read-only source-tree inspection.
-- Automated tests for core configuration, storage, events, logging, registry, and inspection.
+- Combined project health report using source inventory and Python intelligence signals.\n- Automated tests for core configuration, storage, events, logging, registry, and inspection.
 
 ## Development roadmap
 
