@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -11,29 +12,30 @@ from omnora.core.database import Database
 
 def test_upgrades_existing_schema_v1_to_v2(tmp_path: Path) -> None:
     database_path = tmp_path / "existing.db"
-    with sqlite3.connect(database_path) as connection:
-        connection.execute(
+    with closing(sqlite3.connect(database_path)) as connection:
+        with connection:
+            connection.execute(
             "CREATE TABLE omnora_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
         )
-        connection.execute(
-            "INSERT INTO omnora_metadata (key, value) VALUES ('schema_version', '1')"
-        )
-        connection.execute(
-            """
-            CREATE TABLE activity_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_type TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                payload_json TEXT NOT NULL DEFAULT '{}'
+            connection.execute(
+                "INSERT INTO omnora_metadata (key, value) VALUES ('schema_version', '1')"
             )
-            """
-        )
+            connection.execute(
+                """
+                CREATE TABLE activity_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    payload_json TEXT NOT NULL DEFAULT '{}'
+                )
+                """
+            )
 
     database = Database(database_path)
     database.initialize()
 
     assert database.schema_version() == 2
-    with database.connect() as connection:
+    with closing(database.connect()) as connection:
         table = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
             "AND name = 'project_snapshots'"
