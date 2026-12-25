@@ -490,7 +490,9 @@ def history(
     config = load_config()
     database = Database(config.database_path)
     if database.schema_version() < 2:
-        console.print("[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]")
+        console.print(
+            "[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]"
+        )
         raise typer.Exit(code=1)
     try:
         snapshots = database.list_project_snapshots(path, limit=limit)
