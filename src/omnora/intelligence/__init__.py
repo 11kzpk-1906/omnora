@@ -1,12 +1,12 @@
 """Optional, local-first code intelligence capabilities."""
 
-from omnora.intelligence.inspector import InspectionReport, inspect_project
 from omnora.intelligence.duplicates import (
     DuplicateCodeGroup,
     DuplicateCodeReport,
     DuplicateLocation,
     find_duplicate_python_code,
 )
+from omnora.intelligence.inspector import InspectionReport, inspect_project
 from omnora.intelligence.maintainability import (
     MaintainabilityFinding,
     PythonAnalysisReport,
