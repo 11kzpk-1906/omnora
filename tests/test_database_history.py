@@ -15,8 +15,8 @@ def test_upgrades_existing_schema_v1_to_v2(tmp_path: Path) -> None:
     with closing(sqlite3.connect(database_path)) as connection:
         with connection:
             connection.execute(
-            "CREATE TABLE omnora_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-        )
+                "CREATE TABLE omnora_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
             connection.execute(
                 "INSERT INTO omnora_metadata (key, value) VALUES ('schema_version', '1')"
             )
