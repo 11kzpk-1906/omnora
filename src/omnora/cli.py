@@ -16,6 +16,7 @@ from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.dependencies import analyze_python_imports
 from omnora.intelligence.duplicates import find_duplicate_python_code
+from omnora.intelligence.explain import OllamaExplainer
 from omnora.intelligence.health import (
     build_project_health_report,
     project_health_to_dict,
@@ -676,6 +677,34 @@ def plan_checks(
         console.print("[yellow]No checks could be inferred from supported manifests.[/yellow]")
     for note in report.notes:
         console.print(f"[dim]{note}[/dim]")
+
+
+@app.command("explain-health")
+def explain_health(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    model: str = typer.Option(..., "--model", help="Explicit local Ollama model name."),
+    base_url: str = typer.Option(
+        "http://127.0.0.1:11434",
+        "--base-url",
+        help="Literal loopback Ollama address only.",
+    ),
+    timeout_seconds: int = typer.Option(30, min=1, max=120, help="Local request timeout."),
+) -> None:
+    """Explain aggregate project-health metrics with an explicitly selected local model."""
+    try:
+        report = build_project_health_report(path)
+        explanation = OllamaExplainer(
+            model,
+            base_url=base_url,
+            timeout_seconds=timeout_seconds,
+        ).explain(report)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Local explanation failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[bold]Local model:[/bold] {explanation.model}")
+    console.print("[dim]Generated locally from aggregate metrics; review independently.[/dim]")
+    console.print(explanation.explanation, markup=False)
 
 
 if __name__ == "__main__":
