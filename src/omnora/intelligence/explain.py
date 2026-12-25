@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.message import Message
-from http.client import HTTPResponse
+from typing import IO
 from urllib.parse import urlsplit
 
 from omnora.intelligence.health import ProjectHealthReport
@@ -32,7 +32,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(
         self,
         request: urllib.request.Request,
-        file_pointer: HTTPResponse,
+        file_pointer: IO[bytes],
         code: int,
         message: str,
         headers: Message,
