@@ -13,7 +13,7 @@ from omnora.intelligence.health import (
     project_health_to_dict,
 )
 from omnora.intelligence.inspector import InspectionReport, inspect_project
-from omnora.intelligence.maintainability import (
+from omnora.intelligence.test_discovery import (\n    TestDiscoveryReport,\n    TestFile,\n    discover_python_tests,\n)\nfrom omnora.intelligence.maintainability import (
     MaintainabilityFinding,
     PythonAnalysisReport,
     analyze_python_project,
@@ -27,10 +27,10 @@ __all__ = [
     "InspectionReport",
     "MaintainabilityFinding",
     "ProjectHealthReport",
-    "PythonAnalysisReport",
+    "PythonAnalysisReport",\n    "TestDiscoveryReport",\n    "TestFile",
     "analyze_python_project",
     "build_project_health_report",
-    "find_duplicate_python_code",
+    "find_duplicate_python_code",\n    "discover_python_tests",
     "inspect_project",
     "project_health_to_dict",
 ]
