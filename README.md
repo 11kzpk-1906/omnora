@@ -75,7 +75,7 @@ omnora health ./path/to/project --format json
 
 Combines source inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and analysis-coverage warnings into one prioritized report. JSON output is suitable for local scripts and future integrations. OMNORA intentionally avoids a misleading single-number quality score: each finding includes its category, evidence, and a suggested next step.
 
-All analysis commands require an explicitly supplied project path. They are local and read-only: source files are not executed, modified, or uploaded.
+## Python test intelligence\n\nDiscover pytest/unittest-style test files and definitions without importing modules or running tests:\n\n```bash\nomnora discover-tests ./path/to/project\n```\n\nSummarize an existing JUnit XML report produced by your own test runner:\n\n```bash\nomnora test-results ./artifacts/junit.xml\nomnora test-results ./artifacts/junit.xml --format json\n```\n\nThe report parser is local, size-bounded, rejects DTD/entity declarations, and never executes tests. It reports pass/failure/error/skipped counts and duration.\n\nAll analysis commands require an explicitly supplied project path or report file. They are local and read-only: source files are not executed, modified, or uploaded.
 
 ## Current capabilities
 
@@ -90,7 +90,7 @@ All analysis commands require an explicitly supplied project path. They are loca
 - Bounded, read-only source-tree inventory across common language extensions.
 - Python AST maintainability signals.
 - Python structural duplicate-code candidates.
-- Combined, deterministic text/JSON project health reports.
+- Combined, deterministic text/JSON project health reports.\n- Static Python test discovery and bounded JUnit XML report ingestion.
 - Automated tests for the core platform and intelligence modules.
 
 ## Python-first roadmap
