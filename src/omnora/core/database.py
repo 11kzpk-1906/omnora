@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,9 +38,20 @@ class Database:
         connection.execute("PRAGMA busy_timeout = 10000")
         return connection
 
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Provide a transaction-scoped connection that is always closed."""
+        connection = self.connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def initialize(self) -> None:
         """Create or upgrade the local schema without downgrading newer data."""
-        with self.connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS omnora_metadata (
@@ -102,7 +115,7 @@ class Database:
         """Return the stored schema version, or zero before initialization."""
         if not self.path.exists():
             return 0
-        with self.connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT value FROM omnora_metadata WHERE key = 'schema_version'"
             ).fetchone()
@@ -123,7 +136,7 @@ class Database:
 
         normalized_path = str(Path(project_path).expanduser().resolve())
         created_at = datetime.now(UTC).isoformat()
-        with self.connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO project_snapshots (project_path, created_at, report_json)
@@ -149,7 +162,7 @@ class Database:
             raise RuntimeError("Local history is not initialized; run 'omnora init' first.")
 
         normalized_path = str(Path(project_path).expanduser().resolve())
-        with self.connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT id, project_path, created_at, report_json
