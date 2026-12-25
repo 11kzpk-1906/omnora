@@ -53,6 +53,13 @@ from omnora.intelligence.tool_reports import (
     ruff_report_to_dict,
 )
 
+from omnora.intelligence.workflow import (
+    WorkflowPlanReport,
+    WorkflowStep,
+    build_workflow_plan,
+    workflow_plan_to_dict,
+)
+
 __all__ = [
     "DependencyGraphReport",
     "DuplicateCodeGroup",
@@ -73,6 +80,8 @@ __all__ = [
     "CoverageReport",
     "LintDiagnostic",
     "RuffLintReport",
+    "WorkflowPlanReport",
+    "WorkflowStep",
     "analyze_python_imports",
     "analyze_python_patterns",
     "analyze_python_project",
@@ -90,4 +99,6 @@ __all__ = [
     "parse_coverage_xml_report",
     "parse_ruff_json_report",
     "ruff_report_to_dict",
+    "build_workflow_plan",
+    "workflow_plan_to_dict",
 ]
