@@ -67,11 +67,14 @@ def build_workflow_plan(root: Path | str) -> WorkflowPlanReport:
     if pyproject is not None or (project / "setup.py").is_file():
         project_types.append("Python")
         project_config = pyproject or {}
+        project_metadata = project_config.get("project", {})
+        if not isinstance(project_metadata, dict):
+            project_metadata = {}
         tools = project_config.get("tool", {})
         if not isinstance(tools, dict):
             tools = {}
-        optional = project_config.get("project", {}).get("optional-dependencies", {})
-        dependencies = project_config.get("project", {}).get("dependencies", [])
+        optional = project_metadata.get("optional-dependencies", {})
+        dependencies = project_metadata.get("dependencies", [])
         dev_dependencies = optional.get("dev", []) if isinstance(optional, dict) else []
         declared = {
             str(item).lower().split("[", 1)[0].split(">", 1)[0].split("=", 1)[0]
