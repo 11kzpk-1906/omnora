@@ -274,8 +274,6 @@ def analyze_python_patterns(
         findings=tuple(findings),
     )
 
-
-
 def pattern_report_to_dict(report: PatternReport) -> dict[str, object]:
     """Convert a pattern report to JSON-compatible values."""
     result = asdict(report)
