@@ -34,6 +34,7 @@ class PatternReport:
     files_analyzed: int
     files_skipped: int
     syntax_errors: int
+    findings_truncated: bool
     findings: tuple[PatternFinding, ...]
 
 
@@ -85,6 +86,7 @@ class _PatternVisitor(ast.NodeVisitor):
         self.is_test = is_test
         self.max_findings = max_findings
         self.findings = findings
+        self.truncated = False
 
     def _add(
         self,
@@ -95,6 +97,7 @@ class _PatternVisitor(ast.NodeVisitor):
         recommendation: str,
     ) -> None:
         if len(self.findings) >= self.max_findings:
+            self.truncated = True
             return
         self.findings.append(
             PatternFinding(
@@ -210,6 +213,7 @@ def analyze_python_patterns(
 
     analyzed = skipped = syntax_errors = total_bytes = 0
     findings: list[PatternFinding] = []
+    findings_truncated = False
 
     for directory, dirnames, filenames in os.walk(project, followlinks=False):
         current = Path(directory)
@@ -250,10 +254,7 @@ def analyze_python_patterns(
                 findings=findings,
             )
             visitor.visit(tree)
-            if len(findings) >= max_findings:
-                break
-        if len(findings) >= max_findings:
-            break
+            findings_truncated = findings_truncated or visitor.truncated
 
     severity_order = {"warning": 0, "review": 1, "info": 2}
     findings.sort(
@@ -269,5 +270,6 @@ def analyze_python_patterns(
         files_analyzed=analyzed,
         files_skipped=skipped,
         syntax_errors=syntax_errors,
+        findings_truncated=findings_truncated,
         findings=tuple(findings),
     )
