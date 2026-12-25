@@ -37,7 +37,7 @@ class ModuleRegistry:
         return self._modules.get(name)
 
     def list_modules(self, enabled_only: bool = False) -> tuple[ModuleDescriptor, ...]:
-        modules = self._modules.values()
+        modules = list(self._modules.values())
         if enabled_only:
-            modules = (module for module in modules if module.enabled)
+            modules = [module for module in modules if module.enabled]
         return tuple(sorted(modules, key=lambda item: item.name))
