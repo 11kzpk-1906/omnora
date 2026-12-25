@@ -76,6 +76,16 @@ omnora health ./path/to/project --format json
 
 Combines inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and coverage warnings. Findings include evidence and suggested next steps; OMNORA intentionally avoids a single-number code-quality score.
 
+## Python bug-prone pattern review
+
+```bash
+omnora review-patterns ./path/to/project
+omnora review-patterns ./path/to/project --format json
+```
+
+Checks for a small set of explainable patterns: mutable default arguments, broad or bare exception handlers, silently discarded exceptions, dynamic `eval`/`exec` calls, and runtime assertions in non-test code. Findings are review prompts, not proof of vulnerabilities or defects. The scanner is static, bounded, and never imports or executes project modules.
+
+
 ## Python import and dependency graph
 
 ```bash
@@ -115,6 +125,7 @@ The parser is local and size-bounded, rejects DTD/entity declarations, and repor
 - Combined text/JSON project health reports.
 - Static Python test discovery and bounded JUnit XML ingestion.
 - Static local Python import graph and cycle detection.
+- Conservative Python bug-prone pattern review, integrated into project health reports.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
