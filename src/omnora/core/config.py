@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,7 +15,7 @@ def get_config_dir() -> Path:
     if os.name == "nt":
         root = os.environ.get("APPDATA")
         return Path(root) / "OMNORA" if root else Path.home() / "AppData" / "Roaming" / "OMNORA"
-    if os.sys.platform == "darwin":
+    if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "OMNORA"
     root = os.environ.get("XDG_CONFIG_HOME")
     return Path(root) / "omnora" if root else Path.home() / ".config" / "omnora"
@@ -25,7 +26,7 @@ def get_data_dir() -> Path:
     if os.name == "nt":
         root = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
         return Path(root) / "OMNORA" if root else Path.home() / "AppData" / "Local" / "OMNORA"
-    if os.sys.platform == "darwin":
+    if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "OMNORA"
     root = os.environ.get("XDG_DATA_HOME")
     return Path(root) / "omnora" if root else Path.home() / ".local" / "share" / "omnora"
