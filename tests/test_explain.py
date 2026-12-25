@@ -71,6 +71,11 @@ def test_rejects_non_loopback_and_invalid_urls() -> None:
         OllamaExplainer("model", base_url="https://127.0.0.1:11434")
     with pytest.raises(ValueError, match="literal loopback"):
         OllamaExplainer("model", base_url="http://localhost:11434")
+    with pytest.raises(ValueError, match="port"):
+        OllamaExplainer("model", base_url="http://127.0.0.1:0")
+    assert OllamaExplainer("model", base_url="http://[::1]:11434").base_url == (
+        "http://[::1]:11434"
+    )
 
 
 def test_rejects_invalid_model_and_timeout() -> None:
