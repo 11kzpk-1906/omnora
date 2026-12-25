@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 import json
+from email.message import Message
+from http.client import HTTPResponse
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -27,7 +29,15 @@ class LocalExplanation:
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+    def redirect_request(
+        self,
+        request: urllib.request.Request,
+        file_pointer: HTTPResponse,
+        code: int,
+        message: str,
+        headers: Message,
+        new_url: str,
+    ) -> None:
         return None
 
 
