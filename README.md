@@ -179,15 +179,15 @@ Snapshots are stored locally in SQLite and include the report JSON. OMNORA does 
 - Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
+- Local Ruff/coverage ingestion and preview-only cross-language workflow plans.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
 
 The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
 
-- Safer project workflow plans with previews and explicit confirmation; no automatic shell execution.
 - Optional local AI explanations, disabled unless explicitly configured.
-- API stability, resource-limit hardening, packaging, and documentation.
+- Public API stability, resource-limit hardening, packaging, and documentation.
 - Final cross-platform validation and release readiness.
 
 Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
