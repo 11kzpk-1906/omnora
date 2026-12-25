@@ -26,5 +26,6 @@ def test_python_stage_commands_are_registered() -> None:
         "snapshot",
         "history",
         "plan-checks",
+        "explain-health",
     ):
         assert command in result.output
