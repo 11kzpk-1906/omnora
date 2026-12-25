@@ -1,4 +1,4 @@
-"""Local SQLite storage with idempotent schema initialization."""
+"""Local SQLite storage with explicit, version-aware initialization."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class Database:
         return connection
 
     def initialize(self) -> None:
-        """Create or upgrade the local schema without deleting user data."""
+        """Create or upgrade the local schema without downgrading newer data."""
         with self.connect() as connection:
             connection.execute(
                 """
@@ -34,6 +34,16 @@ class Database:
                 )
                 """
             )
+            row = connection.execute(
+                "SELECT value FROM omnora_metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            current_version = int(row["value"]) if row else 0
+            if current_version > SCHEMA_VERSION:
+                raise RuntimeError(
+                    f"Database schema {current_version} is newer than supported "
+                    f"schema {SCHEMA_VERSION}; refusing to downgrade."
+                )
+
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS activity_events (
