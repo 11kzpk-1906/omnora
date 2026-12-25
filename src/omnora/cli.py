@@ -465,7 +465,9 @@ def snapshot(
     config = load_config()
     database = Database(config.database_path)
     if database.schema_version() < 2:
-        console.print("[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]")
+        console.print(
+            "[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]"
+        )
         raise typer.Exit(code=1)
     try:
         report = build_project_health_report(path)
