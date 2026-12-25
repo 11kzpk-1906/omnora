@@ -122,6 +122,20 @@ omnora test-results ./artifacts/junit.xml --format json
 
 The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
 
+## Local lint and coverage report ingestion
+
+Parse existing reports produced by your own tools:
+
+```bash
+omnora lint-results ./artifacts/ruff.json
+omnora lint-results ./artifacts/ruff.json --format json
+omnora coverage-results ./artifacts/coverage.xml
+omnora coverage-results ./artifacts/coverage.xml --format json
+```
+
+Ruff JSON and Cobertura/coverage.py XML are read locally with input-size limits. OMNORA summarizes diagnostics and coverage totals; it does not run linters or tests and does not modify source files.
+
+
 ## Local project history
 
 Initialize the local SQLite store (this also upgrades older schemas):
@@ -151,7 +165,7 @@ Snapshots are stored locally in SQLite and include the report JSON. OMNORA does 
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.
 - Combined text/JSON/SARIF project health reports.
-- Static Python test discovery and bounded JUnit XML ingestion.
+- Static Python test discovery and bounded JUnit XML ingestion.\n- Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
 - Automated tests and GitHub Actions quality checks.
