@@ -66,6 +66,14 @@ omnora find-duplicates ./path/to/project
 
 The detector compares function-body structure while normalizing local variable names and literal values. Results are similarity candidates for manual review, not proof that functions are behaviorally identical.
 
+## Python test discovery
+
+```bash
+omnora discover-tests ./path/to/project
+```
+
+Statically discovers Python test files, test functions/methods, test classes, and basic pytest/unittest indicators. It parses source with Python's AST and never imports or executes project code. Discovery is bounded by file-count and file-size limits; syntax errors and skipped files are reported so results are not mistaken for complete test coverage. This is discovery only, not a test runner or coverage measurement.
+
 ## Combined project health report
 
 ```bash
@@ -90,7 +98,7 @@ All analysis commands require an explicitly supplied project path. They are loca
 - Bounded, read-only source-tree inventory across common language extensions.
 - Python AST maintainability signals.
 - Python structural duplicate-code candidates.
-- Combined, deterministic text/JSON project health reports.
+- Combined, deterministic text/JSON project health reports.\n- Static Python test discovery without importing or executing project code.
 - Automated tests for the core platform and intelligence modules.
 
 ## Python-first roadmap
