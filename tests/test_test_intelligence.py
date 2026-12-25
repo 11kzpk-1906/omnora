@@ -8,8 +8,8 @@ import pytest
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import (
     parse_junit_report,
-    test_result_to_dict,
-    test_result_to_json,
+    result_report_to_dict,
+    result_report_to_json,
 )
 
 
@@ -82,8 +82,8 @@ def test_parses_junit_report_counts_and_duration(tmp_path: Path) -> None:
     assert report.errors == 1
     assert report.skipped == 1
     assert report.duration_seconds == 1.85
-    assert json.loads(test_result_to_json(report))["passed"] == 1
-    assert test_result_to_dict(report)["path"] == str(report_path.resolve())
+    assert json.loads(result_report_to_json(report))["passed"] == 1
+    assert result_report_to_dict(report)["path"] == str(report_path.resolve())
 
 
 def test_rejects_invalid_root_and_entity_declarations(tmp_path: Path) -> None:
