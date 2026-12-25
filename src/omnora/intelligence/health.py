@@ -104,7 +104,7 @@ def analyze_project_health(
         maintainability.files_skipped,
         duplicates.files_skipped,
     )
-    syntax_errors = maintainability.syntax_errors + duplicates.syntax_errors
+    syntax_errors = max(maintainability.syntax_errors, duplicates.syntax_errors)
     if skipped:
         recommendations.append(
             HealthRecommendation(
