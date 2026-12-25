@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - name: Configure Git SHA-256 object format
@@ -40,5 +40,17 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Type check
+        run: mypy src
+
       - name: Run tests
         run: pytest --cov=omnora --cov-report=term-missing
+
+      - name: Build distributions
+        run: python -m build
+
+      - name: Smoke test built wheel
+        run: |
+          python -m pip install --no-deps --target .wheel-check dist/*.whl
+          PYTHONPATH=.wheel-check python -m omnora version
+          PYTHONPATH=.wheel-check python -m omnora --help
