@@ -41,7 +41,7 @@ def test_database_initialization_is_idempotent(tmp_path: Path) -> None:
     database = Database(tmp_path / "data" / "omnora.db")
     database.initialize()
     database.initialize()
-    assert database.schema_version() == 1
+    assert database.schema_version() == 2
 
 
 def test_event_bus_publish_and_unsubscribe() -> None:
