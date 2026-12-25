@@ -165,22 +165,20 @@ Snapshots are stored locally in SQLite and include the report JSON. OMNORA does 
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.
 - Combined text/JSON/SARIF project health reports.
-- Static Python test discovery and bounded JUnit XML ingestion.\n- Local Ruff JSON and coverage XML report ingestion.
+- Static Python test discovery and bounded JUnit XML ingestion.
+- Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
 
-The Python core will be completed before Rust is introduced. Planned work includes:
+The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
 
-- Static import/dependency graph and cycle analysis.
-- Build, test, and lint result ingestion.
-- Safer project-level workflow automation with previews and explicit confirmation.
-- Local report history and trend comparisons using SQLite.
-- JSON/SARIF exports and report baselines.
+- Safer project workflow plans with previews and explicit confirmation; no automatic shell execution.
 - Optional local AI explanations, disabled unless explicitly configured.
 - API stability, resource-limit hardening, packaging, and documentation.
+- Final cross-platform validation and release readiness.
 
 Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
 
