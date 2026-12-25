@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import ipaddress
 import json
-from email.message import Message
-from http.client import HTTPResponse
 import urllib.error
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.message import Message
+from http.client import HTTPResponse
 from urllib.parse import urlsplit
 
 from omnora.intelligence.health import ProjectHealthReport
@@ -76,7 +76,7 @@ class OllamaExplainer:
         if not address.is_loopback:
             raise ValueError("Only loopback Ollama endpoints are allowed.")
         try:
-            port = parsed.port or 11434
+            port = parsed.port if parsed.port is not None else 11434
         except ValueError as exc:
             raise ValueError("Ollama URL contains an invalid port.") from exc
         if not 1 <= port <= 65535:
