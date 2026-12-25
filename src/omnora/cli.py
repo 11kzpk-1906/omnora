@@ -18,6 +18,7 @@ from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.test_discovery import discover_python_tests
 
 app = typer.Typer(
     name="omnora",
@@ -236,6 +237,44 @@ def health(
     else:
         console.print("[green]No reportable signals found within the configured analysis limits.[/green]")
     console.print("[green]Read-only report complete. No files were changed or uploaded.[/green]")
+
+ 
+@app.command("discover-tests")
+def discover_tests(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Discover Python tests statically without importing or executing project code."""
+    try:
+        report = discover_python_tests(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Test discovery failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    summary = Table(title="OMNORA Python test discovery")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Test files", str(report.test_files))
+    summary.add_row("Test functions / methods", str(report.test_cases))
+    summary.add_row("Test classes", str(report.test_classes))
+    summary.add_row("Pytest indicators", str(report.pytest_files))
+    summary.add_row("Unittest indicators", str(report.unittest_files))
+    summary.add_row("Files scanned", str(report.files_scanned))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    console.print(summary)
+
+    if report.files:
+        details = Table(title="Discovered test files")
+        details.add_column("File")
+        details.add_column("Cases", justify="right")
+        details.add_column("Classes", justify="right")
+        details.add_column("Framework")
+        for item in report.files:
+            details.add_row(str(item.path), str(item.test_cases), str(item.test_classes), item.framework)
+        console.print(details)
+    console.print(
+        "[green]Static discovery complete. No tests were imported, executed, or modified.[/green]"
+    )
 
 
 if __name__ == "__main__":
