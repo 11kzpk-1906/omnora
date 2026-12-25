@@ -122,6 +122,16 @@ omnora test-results ./artifacts/junit.xml --format json
 
 The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
 
+## Preview-only workflow plans
+
+```bash
+omnora plan-checks ./path/to/project
+omnora plan-checks ./path/to/project --format json
+```
+
+OMNORA reads root-level project manifests and suggests common test, lint, type-check, and build commands. It never executes them. Review every suggested command and run only the checks you want.
+
+
 ## Local lint and coverage report ingestion
 
 Parse existing reports produced by your own tools:
