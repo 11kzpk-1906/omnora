@@ -122,12 +122,31 @@ omnora test-results ./artifacts/junit.xml --format json
 
 The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
 
+## Local project history
+
+Initialize the local SQLite store (this also upgrades older schemas):
+
+```bash
+omnora init
+```
+
+Save a point-in-time report and inspect its history:
+
+```bash
+omnora snapshot ./path/to/project
+omnora history ./path/to/project
+omnora history ./path/to/project --limit 30
+```
+
+Snapshots are stored locally in SQLite and include the report JSON. OMNORA does not upload project data. History compares raw metric changes between snapshots; it does not present them as an automatic quality score.
+
+
 ## Current capabilities
 
 - Python package and CLI.
 - Cross-platform configuration and data paths.
 - Validated TOML configuration and configurable logging.
-- Local SQLite storage with explicit initialization and schema versioning.
+- Local SQLite storage with explicit initialization, schema migration, and project-health snapshot history.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.
