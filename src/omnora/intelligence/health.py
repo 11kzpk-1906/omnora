@@ -107,15 +107,23 @@ def build_project_health_report(
             )
         )
 
-    for item in patterns.findings:
+    for pattern_finding in patterns.findings:
         findings.append(
             HealthFinding(
                 category="python-patterns",
-                severity="info" if item.severity == "info" else "review",
-                title=f"Review {item.rule_id}: {item.path}:{item.line}",
-                detail=f"{item.path}:{item.line} — {item.message}",
-                recommendation=item.recommendation,
-                locations=(f"{item.path}:{item.line}",),
+                severity="info" if pattern_finding.severity == "info" else "review",
+                title=(
+                    f"Review {pattern_finding.rule_id}: "
+                    f"{pattern_finding.path}:{pattern_finding.line}"
+                ),
+                detail=(
+                    f"{pattern_finding.path}:{pattern_finding.line} — "
+                    f"{pattern_finding.message}"
+                ),
+                recommendation=pattern_finding.recommendation,
+                locations=(
+                    f"{pattern_finding.path}:{pattern_finding.line}",
+                ),
             )
         )
 
