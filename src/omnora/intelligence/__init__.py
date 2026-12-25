@@ -51,7 +51,6 @@ from omnora.intelligence.tool_reports import (
     parse_ruff_json_report,
     ruff_report_to_dict,
 )
-
 from omnora.intelligence.workflow import (
     WorkflowPlanReport,
     WorkflowStep,
