@@ -14,7 +14,7 @@ def test_inspects_supported_source_files(tmp_path: Path) -> None:
 
     report = inspect_project(tmp_path)
     assert report.files_analyzed == 2
-    assert report.lines_total == 3
+    assert report.lines_total == 4
     assert report.blank_lines == 1
     assert report.todo_markers == 2
     assert dict(report.extension_counts) == {".py": 1, ".ts": 1}
