@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -11,6 +13,7 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
+from omnora.intelligence.inspector import inspect_project
 
 app = typer.Typer(
     name="omnora",
@@ -63,6 +66,39 @@ def init() -> None:
     database = Database(config.database_path)
     database.initialize()
     console.print(f"[green]Initialized local database:[/green] {database.path}")
+
+
+@app.command()
+def inspect(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Summarize source files in an explicitly supplied project directory."""
+    try:
+        report = inspect_project(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Inspection failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    table = Table(title="OMNORA source inspection")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Result", justify="right")
+    table.add_row("Project", str(report.root))
+    table.add_row("Source files analyzed", str(report.files_analyzed))
+    table.add_row("Lines", str(report.lines_total))
+    table.add_row("Blank lines", str(report.blank_lines))
+    table.add_row("TODO / FIXME markers", str(report.todo_markers))
+    table.add_row("Files skipped by safety limits or read errors", str(report.files_skipped))
+    console.print(table)
+
+    if report.extension_counts:
+        extensions = Table(title="Files by language extension")
+        extensions.add_column("Extension")
+        extensions.add_column("Files", justify="right")
+        for extension, count in report.extension_counts:
+            extensions.add_row(extension, str(count))
+        console.print(extensions)
+
+    console.print("[green]Read-only inspection complete. No files were changed or uploaded.[/green]")
 
 
 if __name__ == "__main__":
