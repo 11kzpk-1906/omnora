@@ -16,7 +16,11 @@ from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.dependencies import analyze_python_imports
 from omnora.intelligence.duplicates import find_duplicate_python_code
-from omnora.intelligence.health import build_project_health_report, project_health_to_dict
+from omnora.intelligence.health import (
+    build_project_health_report,
+    project_health_to_dict,
+    project_health_to_sarif,
+)
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
@@ -198,8 +202,8 @@ def health(
 ) -> None:
     """Build a combined, explainable health report for a chosen project directory."""
     selected_format = output_format.lower()
-    if selected_format not in {"text", "json"}:
-        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    if selected_format not in {"text", "json", "sarif"}:
+        raise typer.BadParameter("Choose 'text', 'json', or 'sarif'.")
 
     try:
         report = build_project_health_report(path)
@@ -209,6 +213,9 @@ def health(
 
     if selected_format == "json":
         console.print(json.dumps(project_health_to_dict(report), indent=2), markup=False)
+        return
+    if selected_format == "sarif":
+        console.print(json.dumps(project_health_to_sarif(report), indent=2), markup=False)
         return
 
     summary = Table(title="OMNORA project health report")
