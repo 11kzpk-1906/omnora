@@ -32,6 +32,7 @@ from omnora.intelligence.tool_reports import (
     parse_ruff_json_report,
     ruff_report_to_dict,
 )
+from omnora.intelligence.workflow import build_workflow_plan, workflow_plan_to_dict
 
 app = typer.Typer(
     name="omnora",
@@ -638,6 +639,43 @@ def coverage_results(
     )
     console.print(summary)
     console.print("[green]Local coverage report parsed. No tests were executed.[/green]")
+
+
+@app.command("plan-checks")
+def plan_checks(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Preview common project checks from manifests; never execute commands."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = build_workflow_plan(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Workflow plan failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(workflow_plan_to_dict(report), indent=2), markup=False)
+        return
+
+    console.print(f"[bold]Project types:[/bold] {', '.join(report.project_types) or 'Unknown'}")
+    if report.steps:
+        table = Table(title="Suggested checks — preview only")
+        table.add_column("Step")
+        table.add_column("Command")
+        table.add_column("Detected from")
+        table.add_column("Reason")
+        for item in report.steps:
+            table.add_row(item.name, item.command, item.manifest, item.reason)
+        console.print(table)
+    else:
+        console.print("[yellow]No checks could be inferred from supported manifests.[/yellow]")
+    for note in report.notes:
+        console.print(f"[dim]{note}[/dim]")
 
 
 if __name__ == "__main__":
