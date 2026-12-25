@@ -6,6 +6,7 @@ from omnora.intelligence.duplicates import (
     DuplicateLocation,
     find_duplicate_python_code,
 )
+from omnora.intelligence.health import HealthRecommendation, ProjectHealthReport, analyze_project_health
 from omnora.intelligence.inspector import InspectionReport, inspect_project
 from omnora.intelligence.maintainability import (
     MaintainabilityFinding,
@@ -17,9 +18,12 @@ __all__ = [
     "DuplicateCodeGroup",
     "DuplicateCodeReport",
     "DuplicateLocation",
+    "HealthRecommendation",
     "InspectionReport",
+    "ProjectHealthReport",
     "MaintainabilityFinding",
     "PythonAnalysisReport",
+    "analyze_project_health",
     "analyze_python_project",
     "find_duplicate_python_code",
     "inspect_project",
