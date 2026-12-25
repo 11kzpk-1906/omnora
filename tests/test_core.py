@@ -1,0 +1,71 @@
+"""Tests for OMNORA's local-first core foundations."""
+
+from pathlib import Path
+
+import pytest
+
+from omnora.core.config import OmnoraConfig, load_config
+from omnora.core.database import Database
+from omnora.core.events import Event, EventBus
+from omnora.core.logging import configure_logging
+from omnora.core.registry import ModuleDescriptor, ModuleRegistry
+
+
+def test_missing_config_uses_safe_defaults(tmp_path: Path) -> None:
+    config = load_config(tmp_path / "missing.toml")
+    assert config == OmnoraConfig()
+
+
+def test_config_loads_and_validates_values(tmp_path: Path) -> None:
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(
+        '[general]\nlog_level = "debug"\n'
+        '[storage]\ndatabase_path = "~/omnora-test.db"\n'
+        '[workspaces]\npaths = ["~/code", "./sandbox"]\n',
+        encoding="utf-8",
+    )
+    config = load_config(config_file)
+    assert config.log_level == "DEBUG"
+    assert config.database_path == Path("~/omnora-test.db").expanduser()
+    assert len(config.workspace_paths) == 2
+
+
+def test_config_rejects_invalid_log_level(tmp_path: Path) -> None:
+    config_file = tmp_path / "bad.toml"
+    config_file.write_text('[general]\nlog_level = "LOUD"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="log_level"):
+        load_config(config_file)
+
+
+def test_database_initialization_is_idempotent(tmp_path: Path) -> None:
+    database = Database(tmp_path / "data" / "omnora.db")
+    database.initialize()
+    database.initialize()
+    assert database.schema_version() == 1
+
+
+def test_event_bus_publish_and_unsubscribe() -> None:
+    bus = EventBus()
+    received: list[Event] = []
+    unsubscribe = bus.subscribe("project.scanned", received.append)
+    event = Event("project.scanned", {"files": 3})
+    assert bus.publish(event) == 1
+    unsubscribe()
+    assert bus.publish(event) == 0
+    assert received == [event]
+
+
+def test_module_registry_checks_api_and_duplicates() -> None:
+    registry = ModuleRegistry(api_version=1)
+    module = ModuleDescriptor("code-insights", "0.1.0", "Code insights")
+    registry.register(module)
+    assert registry.get("code-insights") == module
+    with pytest.raises(ValueError, match="already registered"):
+        registry.register(module)
+    with pytest.raises(ValueError, match="requires API"):
+        registry.register(ModuleDescriptor("future", "1.0", "Future", api_version=2))
+
+
+def test_logging_rejects_unknown_level() -> None:
+    with pytest.raises(ValueError, match="Unsupported log level"):
+        configure_logging("LOUD")
