@@ -38,7 +38,6 @@ class Database:
         connection.execute("PRAGMA busy_timeout = 10000")
         return connection
 
-
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
         """Provide a transaction-scoped connection that is always closed."""
