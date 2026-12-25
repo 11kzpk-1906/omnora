@@ -122,6 +122,17 @@ omnora test-results ./artifacts/junit.xml --format json
 
 The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
 
+## Optional local AI explanations
+
+If Ollama is running locally, OMNORA can explain aggregate health metrics:
+
+```bash
+omnora explain-health ./path/to/project --model qwen3.5:2b
+```
+
+The command is opt-in and requires an explicit model name. It accepts only literal loopback IPs (127.0.0.1 or ::1), rejects redirects, and sends aggregate counts only—no source code, file paths, credentials, or repository contents. It does not use a cloud provider. Model output is advisory and may be inaccurate.
+
+
 ## Preview-only workflow plans
 
 ```bash
@@ -179,7 +190,7 @@ Snapshots are stored locally in SQLite and include the report JSON. OMNORA does 
 - Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
-- Local Ruff/coverage ingestion and preview-only cross-language workflow plans.
+- Local Ruff/coverage ingestion, preview-only workflow plans, and optional loopback-only AI explanations.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
