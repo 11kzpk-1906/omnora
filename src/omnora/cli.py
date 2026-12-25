@@ -167,7 +167,7 @@ def find_duplicates(
         findings.add_column("AST nodes", justify="right")
         findings.add_column("Locations")
         for index, group in enumerate(report.groups, start=1):
-            locations = "\\n".join(
+            locations = "\n".join(
                 f"{item.path}:{item.line} ({item.function})" for item in group.locations
             )
             findings.add_row(f"{index} · {group.fingerprint}", str(group.node_count), locations)
