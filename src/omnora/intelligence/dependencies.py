@@ -110,137 +110,48 @@ def _resolve_imports(
 
 
 def _find_cycles(graph: dict[str, set[str]]) -> tuple[ImportCycle, ...]:
-    """Find deterministic strongly connected components using Tarjan's algorithm."""
-    index = 0
-    indexes: dict[str, int] = {}
-    lowlinks: dict[str, int] = {}
-    stack: list[str] = []
-    on_stack: set[str] = set()
+    """Find strongly connected components iteratively to avoid recursion limits."""
+    reverse: dict[str, set[str]] = {name: set() for name in graph}
+    for module, dependencies in graph.items():
+        for dependency in dependencies:
+            reverse[dependency].add(module)
+
+    visited: set[str] = set()
+    finish_order: list[str] = []
+    for start in sorted(graph):
+        if start in visited:
+            continue
+        stack: list[tuple[str, bool]] = [(start, False)]
+        while stack:
+            module, expanded = stack.pop()
+            if expanded:
+                finish_order.append(module)
+                continue
+            if module in visited:
+                continue
+            visited.add(module)
+            stack.append((module, True))
+            for dependency in sorted(graph[module], reverse=True):
+                if dependency not in visited:
+                    stack.append((dependency, False))
+
+    visited.clear()
     components: list[ImportCycle] = []
-
-    def visit(module: str) -> None:
-        nonlocal index
-        indexes[module] = lowlinks[module] = index
-        index += 1
-        stack.append(module)
-        on_stack.add(module)
-
-        for dependency in sorted(graph[module]):
-            if dependency not in indexes:
-                visit(dependency)
-                lowlinks[module] = min(lowlinks[module], lowlinks[dependency])
-            elif dependency in on_stack:
-                lowlinks[module] = min(lowlinks[module], indexes[dependency])
-
-        if lowlinks[module] == indexes[module]:
-            component: list[str] = []
-            while True:
-                member = stack.pop()
-                on_stack.remove(member)
-                component.append(member)
-                if member == module:
-                    break
-            if len(component) > 1 or module in graph[module]:
-                components.append(ImportCycle(tuple(sorted(component))))
-
-    for module in sorted(graph):
-        if module not in indexes:
-            visit(module)
+    for start in reversed(finish_order):
+        if start in visited:
+            continue
+        component: list[str] = []
+        pending = [start]
+        visited.add(start)
+        while pending:
+            module = pending.pop()
+            component.append(module)
+            for dependent in sorted(reverse[module], reverse=True):
+                if dependent not in visited:
+                    visited.add(dependent)
+                    pending.append(dependent)
+        if len(component) > 1 or start in graph[start]:
+            components.append(ImportCycle(tuple(sorted(component))))
 
     return tuple(sorted(components, key=lambda item: item.modules))
 
-
-def analyze_python_imports(
-    root: Path | str,
-    *,
-    max_files: int = MAX_FILES,
-    max_file_bytes: int = MAX_FILE_BYTES,
-    max_total_bytes: int = MAX_TOTAL_BYTES,
-) -> DependencyGraphReport:
-    """Build a local import graph from Python syntax trees without importing code."""
-    project = Path(root).expanduser()
-    if not project.exists():
-        raise FileNotFoundError(f"Project path does not exist: {project}")
-    if not project.is_dir():
-        raise NotADirectoryError(f"Project path is not a directory: {project}")
-    if min(max_files, max_file_bytes, max_total_bytes) < 1:
-        raise ValueError("Analysis limits must be positive integers.")
-
-    sources: dict[str, tuple[Path, ast.Module, bool]] = {}
-    skipped = syntax_errors = total_bytes = 0
-    examined = 0
-
-    for directory, dirnames, filenames in os.walk(project, followlinks=False):
-        current = Path(directory)
-        dirnames[:] = sorted(
-            name for name in dirnames
-            if name not in IGNORED_DIRECTORIES and not (current / name).is_symlink()
-        )
-        for filename in sorted(filenames):
-            candidate = current / filename
-            if candidate.is_symlink() or candidate.suffix.lower() not in {".py", ".pyi"}:
-                continue
-            if examined >= max_files:
-                skipped += 1
-                continue
-            try:
-                size = candidate.stat().st_size
-                if size > max_file_bytes or total_bytes + size > max_total_bytes:
-                    skipped += 1
-                    continue
-                source = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
-                skipped += 1
-                continue
-
-            examined += 1
-            total_bytes += size
-            try:
-                tree = ast.parse(source, filename=str(candidate))
-            except SyntaxError:
-                syntax_errors += 1
-                skipped += 1
-                continue
-
-            relative = candidate.relative_to(project)
-            name = _module_name(candidate, relative)
-            if not name or name in sources:
-                skipped += 1
-                continue
-            sources[name] = (relative, tree, candidate.name == "__init__.py")
-
-    known_modules = set(sources)
-    graph: dict[str, set[str]] = {}
-    external_imports = 0
-    for name, (_, tree, is_package) in sources.items():
-        dependencies, external = _resolve_imports(
-            tree, name, is_package, known_modules
-        )
-        graph[name] = dependencies
-        external_imports += external
-
-    dependents: dict[str, set[str]] = {name: set() for name in graph}
-    for module, dependencies in graph.items():
-        for dependency in dependencies:
-            dependents[dependency].add(module)
-
-    modules = tuple(
-        ModuleDependency(
-            name=name,
-            path=sources[name][0],
-            dependencies=tuple(sorted(graph[name])),
-            dependents=tuple(sorted(dependents[name])),
-        )
-        for name in sorted(graph)
-    )
-    cycles = _find_cycles(graph)
-    return DependencyGraphReport(
-        root=project.resolve(),
-        modules_analyzed=len(modules),
-        edges=sum(len(items) for items in graph.values()),
-        files_skipped=skipped,
-        syntax_errors=syntax_errors,
-        external_imports=external_imports,
-        modules=modules,
-        cycles=cycles,
-    )
