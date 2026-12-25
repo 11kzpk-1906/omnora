@@ -155,3 +155,99 @@ def _find_cycles(graph: dict[str, set[str]]) -> tuple[ImportCycle, ...]:
 
     return tuple(sorted(components, key=lambda item: item.modules))
 
+
+
+def analyze_python_imports(
+    root: Path | str,
+    *,
+    max_files: int = MAX_FILES,
+    max_file_bytes: int = MAX_FILE_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+) -> DependencyGraphReport:
+    """Build a local import graph from Python syntax trees without importing code."""
+    project = Path(root).expanduser()
+    if not project.exists():
+        raise FileNotFoundError(f"Project path does not exist: {project}")
+    if not project.is_dir():
+        raise NotADirectoryError(f"Project path is not a directory: {project}")
+    if min(max_files, max_file_bytes, max_total_bytes) < 1:
+        raise ValueError("Analysis limits must be positive integers.")
+
+    sources: dict[str, tuple[Path, ast.Module, bool]] = {}
+    skipped = syntax_errors = total_bytes = 0
+    examined = 0
+
+    for directory, dirnames, filenames in os.walk(project, followlinks=False):
+        current = Path(directory)
+        dirnames[:] = sorted(
+            name for name in dirnames
+            if name not in IGNORED_DIRECTORIES and not (current / name).is_symlink()
+        )
+        for filename in sorted(filenames):
+            candidate = current / filename
+            if candidate.is_symlink() or candidate.suffix.lower() not in {".py", ".pyi"}:
+                continue
+            if examined >= max_files:
+                skipped += 1
+                continue
+            try:
+                size = candidate.stat().st_size
+                if size > max_file_bytes or total_bytes + size > max_total_bytes:
+                    skipped += 1
+                    continue
+                source = candidate.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                skipped += 1
+                continue
+
+            examined += 1
+            total_bytes += size
+            try:
+                tree = ast.parse(source, filename=str(candidate))
+            except SyntaxError:
+                syntax_errors += 1
+                skipped += 1
+                continue
+
+            relative = candidate.relative_to(project)
+            name = _module_name(candidate, relative)
+            if not name or name in sources:
+                skipped += 1
+                continue
+            sources[name] = (relative, tree, candidate.name == "__init__.py")
+
+    known_modules = set(sources)
+    graph: dict[str, set[str]] = {}
+    external_imports = 0
+    for name, (_, tree, is_package) in sources.items():
+        dependencies, external = _resolve_imports(
+            tree, name, is_package, known_modules
+        )
+        graph[name] = dependencies
+        external_imports += external
+
+    dependents: dict[str, set[str]] = {name: set() for name in graph}
+    for module, dependencies in graph.items():
+        for dependency in dependencies:
+            dependents[dependency].add(module)
+
+    modules = tuple(
+        ModuleDependency(
+            name=name,
+            path=sources[name][0],
+            dependencies=tuple(sorted(graph[name])),
+            dependents=tuple(sorted(dependents[name])),
+        )
+        for name in sorted(graph)
+    )
+    cycles = _find_cycles(graph)
+    return DependencyGraphReport(
+        root=project.resolve(),
+        modules_analyzed=len(modules),
+        edges=sum(len(items) for items in graph.values()),
+        files_skipped=skipped,
+        syntax_errors=syntax_errors,
+        external_imports=external_imports,
+        modules=modules,
+        cycles=cycles,
+    )
