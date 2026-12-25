@@ -1,0 +1,61 @@
+"""Tests for the combined project health report."""
+
+import json
+from pathlib import Path
+
+from omnora.intelligence.health import (
+    build_project_health_report,
+    project_health_to_dict,
+)
+
+
+def test_combines_inventory_and_python_signals(tmp_path: Path) -> None:
+    source = (
+        "# TODO: review this module\n"
+        "def calculate_total(items):\n"
+        "    result = 0\n"
+        "    for item in items:\n"
+        "        result += item.value\n"
+        "    if result > 100:\n"
+        "        result = result * 0.9\n"
+        "    return result\n"
+        "\n"
+        "def compute_amount(products):\n"
+        "    amount = 5\n"
+        "    for product in products:\n"
+        "        amount += product.value\n"
+        "    if amount > 200:\n"
+        "        amount = amount * 0.8\n"
+        "    return amount\n"
+    )
+    (tmp_path / "billing.py").write_text(source, encoding="utf-8")
+    (tmp_path / "app.ts").write_text("export const ready = true;\n", encoding="utf-8")
+
+    report = build_project_health_report(tmp_path)
+
+    assert report.source_files == 2
+    assert report.python_files == 1
+    assert report.functions == 2
+    assert report.todo_markers == 1
+    assert report.duplicate_groups == 1
+    assert any(item.category == "duplication" for item in report.findings)
+    assert any(item.category == "work-items" for item in report.findings)
+
+
+def test_report_is_json_compatible_and_deterministic(tmp_path: Path) -> None:
+    (tmp_path / "clean.py").write_text("def ready():\n    return True\n", encoding="utf-8")
+
+    first = project_health_to_dict(build_project_health_report(tmp_path))
+    second = project_health_to_dict(build_project_health_report(tmp_path))
+
+    assert first == second
+    assert first["root"] == str(tmp_path.resolve())
+    assert json.loads(json.dumps(first))["functions"] == 1
+
+
+def test_empty_project_has_no_findings(tmp_path: Path) -> None:
+    report = build_project_health_report(tmp_path)
+
+    assert report.source_files == 0
+    assert report.python_files == 0
+    assert report.findings == ()
