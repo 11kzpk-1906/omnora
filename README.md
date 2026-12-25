@@ -62,6 +62,16 @@ omnora analyze-python ./path/to/project
 
 This read-only, bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. It skips common generated/vendor directories, symlinks, oversized files, and files with syntax errors. Complexity is a lightweight branch-count estimate, not a formal quality score; findings are prompts for review, not proof of defects. Source files are never executed, changed, or uploaded.
 
+## Python duplicate-code candidates
+
+Find Python functions with matching normalized AST structure:
+
+```bash
+omnora find-duplicates ./path/to/project
+```
+
+The detector compares function-body structure while normalizing local variable names and literal values. It ignores small bodies, skips syntax-error files and common generated/vendor directories, and applies file-count, file-size, and result-group limits. Results are similarity candidates for manual review, not proof that functions are behaviorally identical. Analysis is local, read-only, and never executes or uploads source files.
+
 ## Current capabilities
 
 - Python package and command-line interface.
