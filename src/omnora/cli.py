@@ -14,8 +14,7 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
-from omnora.intelligence.duplicates import find_duplicate_python_code
-from omnora.intelligence.health import build_project_health_report, project_health_to_dict
+from omnora.intelligence.dependencies import analyze_python_imports\nfrom omnora.intelligence.duplicates import find_duplicate_python_code\nfrom omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 from omnora.intelligence.test_discovery import discover_python_tests
