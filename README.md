@@ -76,6 +76,15 @@ omnora health ./path/to/project --format json
 
 Combines inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and coverage warnings. Findings include evidence and suggested next steps; OMNORA intentionally avoids a single-number code-quality score.
 
+Export the combined health report in SARIF 2.1.0 for compatible code-scanning and review tools:
+
+```bash
+omnora health ./path/to/project --format sarif
+```
+
+SARIF results preserve rule IDs, evidence locations when available, severity, and review recommendations. OMNORA reports are advisory; SARIF warning levels are not automatic defect verdicts.
+
+
 ## Python bug-prone pattern review
 
 ```bash
@@ -122,7 +131,7 @@ The parser is local and size-bounded, rejects DTD/entity declarations, and repor
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.
-- Combined text/JSON project health reports.
+- Combined text/JSON/SARIF project health reports.
 - Static Python test discovery and bounded JUnit XML ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
