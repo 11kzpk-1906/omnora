@@ -14,6 +14,7 @@ from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.duplicates import find_duplicate_python_code
+from omnora.intelligence.health import analyze_project_health
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 
@@ -179,6 +180,55 @@ def find_duplicates(
     else:
         console.print("[green]No structural duplicate candidates found.[/green]")
     console.print("[green]Read-only analysis complete. No files were changed or uploaded.[/green]")
+
+
+@app.command("report")
+def project_report(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Build an explainable, read-only engineering health report."""
+    try:
+        report = analyze_project_health(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Project report failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    summary = Table(title="OMNORA project health report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Project", str(report.root))
+    summary.add_row("Source files", str(report.source_files))
+    summary.add_row("Lines", str(report.total_lines))
+    summary.add_row("Python files", str(report.python_files))
+    summary.add_row("Python classes / functions", f"{report.python_classes} / {report.python_functions}")
+    summary.add_row("Structural duplicate groups", str(report.duplicate_groups))
+    summary.add_row("TODO / FIXME markers", str(report.todo_markers))
+    summary.add_row("Skipped files", str(report.skipped_files))
+    summary.add_row("Python syntax errors", str(report.syntax_errors))
+    summary.add_row("Recommendations", str(len(report.recommendations)))
+    console.print(summary)
+
+    if report.recommendations:
+        findings = Table(title="Evidence-backed recommendations")
+        findings.add_column("Priority")
+        findings.add_column("Category")
+        findings.add_column("Finding")
+        findings.add_column("Evidence")
+        findings.add_column("Suggested action")
+        for item in report.recommendations:
+            findings.add_row(
+                item.priority,
+                item.category,
+                item.title,
+                item.evidence,
+                item.action,
+            )
+        console.print(findings)
+    else:
+        console.print("[green]No review signals were found within the analyzed scope.[/green]")
+    console.print(
+        "[green]Read-only report complete. No source files were changed or uploaded.[/green]"
+    )
 
 
 if __name__ == "__main__":
