@@ -42,7 +42,6 @@ from omnora.intelligence.test_results import (
     result_report_to_dict,
     result_report_to_json,
 )
-
 from omnora.intelligence.tool_reports import (
     CoverageReport,
     LintDiagnostic,
