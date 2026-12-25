@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -273,3 +273,15 @@ def analyze_python_patterns(
         findings_truncated=findings_truncated,
         findings=tuple(findings),
     )
+
+
+
+def pattern_report_to_dict(report: PatternReport) -> dict[str, object]:
+    """Convert a pattern report to JSON-compatible values."""
+    result = asdict(report)
+    result["root"] = str(report.root)
+    result["findings"] = [
+        {**item, "path": str(item["path"])}
+        for item in result["findings"]
+    ]
+    return result
