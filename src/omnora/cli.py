@@ -14,6 +14,7 @@ from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.inspector import inspect_project
+from omnora.intelligence.maintainability import analyze_python_project
 
 app = typer.Typer(
     name="omnora",
@@ -99,6 +100,43 @@ def inspect(
         console.print(extensions)
 
     console.print("[green]Read-only inspection complete. No files were changed or uploaded.[/green]")
+
+
+@app.command("analyze-python")
+def analyze_python(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Report explainable maintainability signals in Python source files."""
+    try:
+        report = analyze_python_project(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    table = Table(title="OMNORA Python maintainability analysis")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Result", justify="right")
+    table.add_row("Python files analyzed", str(report.files_analyzed))
+    table.add_row("Files skipped", str(report.files_skipped))
+    table.add_row("Syntax errors", str(report.syntax_errors))
+    table.add_row("Classes", str(report.classes))
+    table.add_row("Functions", str(report.functions))
+    table.add_row("Findings", str(len(report.findings)))
+    console.print(table)
+
+    if report.findings:
+        findings = Table(title="Explainable findings")
+        findings.add_column("Location")
+        findings.add_column("Observation")
+        findings.add_column("Recommendation")
+        for finding in report.findings:
+            findings.add_row(
+                f"{finding.path}:{finding.line} ({finding.subject})",
+                finding.message,
+                finding.recommendation,
+            )
+        console.print(findings)
+    console.print("[green]Read-only analysis complete. No files were changed or uploaded.[/green]")
 
 
 if __name__ == "__main__":
