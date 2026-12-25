@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,11 +41,7 @@ def inspect_project(
     max_files: int = MAX_FILES,
     max_file_bytes: int = MAX_FILE_BYTES,
 ) -> InspectionReport:
-    """Inspect supported text source files without executing or modifying them.
-
-    Symlinks and common generated/vendor directories are excluded. File count
-    and per-file size are bounded to keep the command predictable on laptops.
-    """
+    """Inspect supported text source files without executing or modifying them."""
     project = Path(root).expanduser()
     if not project.exists():
         raise FileNotFoundError(f"Project path does not exist: {project}")
@@ -56,12 +53,11 @@ def inspect_project(
     extension_counts: Counter[str] = Counter()
     files_analyzed = lines_total = blank_lines = todo_markers = files_skipped = 0
 
-    for directory, dirnames, filenames in __import__("os").walk(project, followlinks=False):
+    for directory, dirnames, filenames in os.walk(project, followlinks=False):
         current = Path(directory)
         dirnames[:] = sorted(
             name for name in dirnames
-            if name not in IGNORED_DIRECTORIES
-            and not (current / name).is_symlink()
+            if name not in IGNORED_DIRECTORIES and not (current / name).is_symlink()
         )
         for filename in sorted(filenames):
             candidate = current / filename
