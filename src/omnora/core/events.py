@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from collections.abc import Callable
 
 
 @dataclass(frozen=True, slots=True)
