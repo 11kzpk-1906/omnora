@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Literal
 
 from omnora.intelligence.duplicates import find_duplicate_python_code
