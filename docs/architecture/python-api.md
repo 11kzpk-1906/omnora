@@ -1,0 +1,53 @@
+# Python API and extension guidance
+
+OMNORA is pre-alpha. The public Python API is intentionally small and exposed through
+`omnora.intelligence`. Report objects are immutable dataclasses; their serializers
+produce JSON-compatible dictionaries.
+
+## Public entry points
+
+| Capability | Public function |
+|---|---|
+| Source inventory | `inspect_project` |
+| Python maintainability | `analyze_python_project` |
+| Structural duplicate candidates | `find_duplicate_python_code` |
+| Combined project health | `build_project_health_report` |
+| SARIF export | `project_health_to_sarif` |
+| Python test discovery | `discover_python_tests` |
+| JUnit result ingestion | `parse_junit_report` |
+| Python import graph | `analyze_python_imports` |
+| Bug-prone pattern review | `analyze_python_patterns` |
+| Ruff JSON ingestion | `parse_ruff_json_report` |
+| Coverage XML ingestion | `parse_coverage_xml_report` |
+| Workflow preview | `build_workflow_plan` |
+
+SQLite persistence is exposed through `omnora.core.Database`. Project history requires
+an explicit `Database.initialize()` or the CLI command `omnora init`.
+
+## Behavioral guarantees
+
+- Analysis functions require an explicit project path or report path.
+- Source analysis parses files; it does not import or execute project modules.
+- Parsers consume user-supplied report files and do not run the corresponding tools.
+- Workflow plans are previews only. OMNORA never executes suggested shell commands.
+- Resource limits are configurable where a scan can consume significant resources.
+- Findings are review prompts with evidence, not automatic proof of defects.
+- Persistent snapshots stay in the local SQLite database.
+
+## Compatibility and stability
+
+Python 3.11+ is required. CI covers the supported Python versions listed in
+`pyproject.toml`. The package includes a PEP 561 `py.typed` marker.
+
+The project is pre-alpha, so public APIs may evolve before 1.0. New capabilities
+should be added through exported functions and report dataclasses. Names beginning
+with an underscore are implementation details and are not supported extension points.
+
+## Adding an analysis module
+
+1. Keep parsing deterministic and local.
+2. Set explicit file-count, file-size, aggregate-byte, or report-size limits.
+3. Return immutable report dataclasses with evidence and clear limitations.
+4. Add focused tests for normal input, malformed input, and resource limits.
+5. Export stable entry points from `omnora.intelligence`.
+6. Document whether findings are heuristic, incomplete, or tool-reported.
