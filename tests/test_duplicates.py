@@ -12,7 +12,7 @@ def test_finds_structurally_similar_functions_across_files(tmp_path: Path) -> No
         "def calculate_total(items):\n"
         "    result = 0\n"
         "    for item in items:\n"
-        "        result += item.price\n"
+        "        result += item.value\n"
         "    if result > 100:\n"
         "        result = result * 0.9\n"
         "    return result\n"
