@@ -9,6 +9,7 @@ from typing import Literal
 from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.patterns import analyze_python_patterns
 
 Severity = Literal["review", "info", "incomplete"]
 
@@ -36,6 +37,8 @@ class ProjectHealthReport:
     functions: int
     todo_markers: int
     duplicate_groups: int
+    pattern_findings: int
+    patterns_truncated: bool
     files_skipped: int
     syntax_errors: int
     findings: tuple[HealthFinding, ...]
@@ -61,6 +64,9 @@ def build_project_health_report(
         project, max_files=max_files, max_file_bytes=max_file_bytes
     )
     duplicates = find_duplicate_python_code(
+        project, max_files=max_files, max_file_bytes=max_file_bytes
+    )
+    patterns = analyze_python_patterns(
         project, max_files=max_files, max_file_bytes=max_file_bytes
     )
 
@@ -100,6 +106,19 @@ def build_project_health_report(
             )
         )
 
+
+    for item in patterns.findings:
+        findings.append(
+            HealthFinding(
+                category="python-patterns",
+                severity="info" if item.severity == "info" else "review",
+                title=f"Review {item.rule_id}: {item.path}:{item.line}",
+                detail=f"{item.path}:{item.line} — {item.message}",
+                recommendation=item.recommendation,
+                locations=(f"{item.path}:{item.line}",),
+            )
+        )
+
     if inventory.todo_markers:
         findings.append(
             HealthFinding(
@@ -118,12 +137,14 @@ def build_project_health_report(
         inventory.files_skipped,
         maintainability.files_skipped,
         duplicates.files_skipped,
+        patterns.files_skipped,
     )
     syntax_errors = max(
         maintainability.syntax_errors,
         duplicates.syntax_errors,
+        patterns.syntax_errors,
     )
-    if skipped or syntax_errors:
+    if skipped or syntax_errors or patterns.findings_truncated:
         findings.append(
             HealthFinding(
                 category="analysis-coverage",
@@ -131,7 +152,8 @@ def build_project_health_report(
                 title="Some files were not fully analyzed",
                 detail=(
                     f"{skipped} file(s) skipped and {syntax_errors} Python "
-                    "syntax error(s) encountered by Python analyzers."
+                    "syntax error(s) encountered by Python analyzers. "
+                    f"Pattern findings capped: {patterns.findings_truncated}."
                 ),
                 recommendation=(
                     "Review skipped-file limits and syntax errors before "
@@ -157,6 +179,8 @@ def build_project_health_report(
         functions=maintainability.functions,
         todo_markers=inventory.todo_markers,
         duplicate_groups=len(duplicates.groups),
+        pattern_findings=len(patterns.findings),
+        patterns_truncated=patterns.findings_truncated,
         files_skipped=skipped,
         syntax_errors=syntax_errors,
         findings=tuple(findings),
