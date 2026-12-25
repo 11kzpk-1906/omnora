@@ -14,9 +14,13 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
-from omnora.intelligence.dependencies import analyze_python_imports\nfrom omnora.intelligence.duplicates import find_duplicate_python_code\nfrom omnora.intelligence.health import build_project_health_report, project_health_to_dict
+from omnora.intelligence.dependencies import analyze_python_imports
+from omnora.intelligence.duplicates import find_duplicate_python_code
+from omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.test_discovery import discover_python_tests
+from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 
@@ -237,6 +241,156 @@ def health(
     else:
         console.print("[green]No reportable signals found within the configured analysis limits.[/green]")
     console.print("[green]Read-only report complete. No files were changed or uploaded.[/green]")
+
+
+@app.command("discover-tests")
+def discover_tests(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Discover Python test files and definitions without importing or running them."""
+    try:
+        report = discover_python_tests(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Test discovery failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    summary = Table(title="OMNORA static Python test discovery")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Project", str(report.root))
+    summary.add_row("Python files examined", str(report.files_examined))
+    summary.add_row("Test files", str(report.test_files))
+    summary.add_row("Test functions / methods", str(report.test_functions))
+    summary.add_row("Test classes", str(report.test_classes))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    console.print(summary)
+
+    if report.files:
+        details = Table(title="Discovered test files")
+        details.add_column("File")
+        details.add_column("Functions", justify="right")
+        details.add_column("Classes", justify="right")
+        for item in report.files:
+            details.add_row(str(item.path), str(item.test_functions), str(item.test_classes))
+        console.print(details)
+    console.print(
+        "[green]Static discovery complete. No modules were imported and no tests were run.[/green]"
+    )
+
+
+@app.command("test-results")
+def test_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local JUnit XML report without running its tests."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = parse_junit_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Test report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(result_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA JUnit test results")
+    summary.add_column("Outcome", style="cyan")
+    summary.add_column("Count", justify="right")
+    summary.add_row("Total test cases", str(report.test_cases))
+    summary.add_row("Passed", str(report.passed))
+    summary.add_row("Failures", str(report.failures))
+    summary.add_row("Errors", str(report.errors))
+    summary.add_row("Skipped", str(report.skipped))
+    summary.add_row("Duration (seconds)", f"{report.duration_seconds:.3f}")
+    console.print(summary)
+    console.print("[green]Local report parsed. No tests were executed.[/green]")
+
+
+@app.command("dependency-graph")
+def dependency_graph(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Analyze local Python imports, module coupling, and dependency cycles."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = analyze_python_imports(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Dependency analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = {
+            "root": str(report.root),
+            "modules_analyzed": report.modules_analyzed,
+            "edges": report.edges,
+            "files_skipped": report.files_skipped,
+            "syntax_errors": report.syntax_errors,
+            "external_imports": report.external_imports,
+            "modules": [
+                {
+                    "name": item.name,
+                    "path": str(item.path),
+                    "dependencies": list(item.dependencies),
+                    "dependents": list(item.dependents),
+                }
+                for item in report.modules
+            ],
+            "cycles": [list(item.modules) for item in report.cycles],
+        }
+        console.print(json.dumps(payload, indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Python dependency graph")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Modules analyzed", str(report.modules_analyzed))
+    summary.add_row("Local dependency edges", str(report.edges))
+    summary.add_row("External/unresolved imports", str(report.external_imports))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Dependency cycles", str(len(report.cycles)))
+    console.print(summary)
+
+    if report.modules:
+        details = Table(title="Module coupling")
+        details.add_column("Module")
+        details.add_column("Imports", justify="right")
+        details.add_column("Imported by", justify="right")
+        details.add_column("Dependencies")
+        for item in report.modules:
+            details.add_row(
+                item.name,
+                str(len(item.dependencies)),
+                str(len(item.dependents)),
+                ", ".join(item.dependencies) or "—",
+            )
+        console.print(details)
+
+    if report.cycles:
+        cycle_table = Table(title="Import cycles to review")
+        cycle_table.add_column("Modules")
+        for cycle in report.cycles:
+            cycle_table.add_row(" → ".join(cycle.modules))
+        console.print(cycle_table)
+    else:
+        console.print("[green]No local import cycles detected.[/green]")
+    console.print(
+        "[green]Static analysis complete. Modules were not imported or executed.[/green]"
+    )
 
 
 if __name__ == "__main__":
