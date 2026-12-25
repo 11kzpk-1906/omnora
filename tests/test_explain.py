@@ -1,5 +1,7 @@
 """Tests for the optional loopback-only local explanation provider."""
 
+from __future__ import annotations
+
 import json
 import urllib.error
 import urllib.request
