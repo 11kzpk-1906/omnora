@@ -87,13 +87,13 @@ def parse_junit_report(
     )
 
 
-def test_result_to_dict(report: TestResultReport) -> dict[str, object]:
+def result_report_to_dict(report: TestResultReport) -> dict[str, object]:
     """Return JSON-compatible report data."""
     result = asdict(report)
     result["path"] = str(report.path)
     return result
 
 
-def test_result_to_json(report: TestResultReport) -> str:
+def result_report_to_json(report: TestResultReport) -> str:
     """Serialize a test result report as stable, indented JSON."""
-    return json.dumps(test_result_to_dict(report), indent=2, sort_keys=True)
+    return json.dumps(result_report_to_dict(report), indent=2, sort_keys=True)
