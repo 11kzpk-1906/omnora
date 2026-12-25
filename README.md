@@ -2,33 +2,26 @@
 
 **Build better. Work smarter. Stay independent.**
 
-OMNORA is an open-source, local-first engineering productivity toolkit. It is being designed for individual developers and technology teams who want practical tools for understanding projects, improving workflows, and reducing avoidable engineering overhead.
+OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. Its goal is to make engineering work more understandable and repeatable while reducing avoidable overhead.
 
-> OMNORA is at the beginning of development. Features and interfaces described in the roadmap are planned, not yet implemented.
+> OMNORA is in early development. Only the capabilities listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
 
 ## Principles
 
-- **Local-first:** project analysis and core workflows should run on the user's machine.
+- **Local-first:** core workflows run on the user's machine.
 - **Privacy by default:** no mandatory account, telemetry, or cloud service.
-- **Useful offline:** core functionality must not require an internet connection.
-- **Modular:** capabilities should be independently testable and extensible.
-- **Transparent:** reports should explain their findings and avoid unsupported claims.
+- **Useful offline:** core functionality does not require an internet connection.
+- **Modular:** capabilities are independently testable and extensible.
+- **Transparent:** reports explain findings and avoid unsupported claims.
 - **Cross-platform:** target Windows, macOS, and Linux.
-
-## Project status
-
-The initial release establishes the Python core and CLI foundation. The desktop and web applications, advanced analysis modules, and integrations will be introduced incrementally.
 
 ## Getting started
 
 Requirements: Python 3.11 or newer.
 
 ```bash
-# Clone the repository
 git clone https://github.com/11kzpk-1906/omnora.git
 cd omnora
-
-# Create and activate a virtual environment
 python -m venv .venv
 
 # Windows PowerShell
@@ -37,46 +30,59 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-# Install in editable mode
 python -m pip install -e ".[dev]"
-
-# Check the CLI
 omnora --help
 omnora version
 omnora doctor
 ```
 
+Initialize the local SQLite store only when you want OMNORA to create it:
+
+```bash
+omnora init
+```
+
 ## Current capabilities
 
-- Initial Python package and command-line entry point.
-- Version reporting.
-- Local environment diagnostic command.
-- No network calls required by the core CLI.
+- Python package and command-line interface.
+- Cross-platform per-user config/data directory resolution.
+- Validated TOML configuration with safe defaults.
+- Configurable console logging.
+- Local SQLite storage with an explicit initialization command and schema version.
+- Typed in-process event bus.
+- Structured, read-only runtime diagnostics.
+- Metadata-only module registry with API-version checks.
+- Automated tests for core configuration, storage, events, logging, and registry.
 
-## Roadmap
+## Development roadmap
 
-| Area | Direction |
-| --- | --- |
-| Core | Configuration, structured diagnostics, local storage, event system |
-| Code | Project inspection and explainable code-quality signals |
-| Debug | Local diagnostic workflows and error investigation |
-| Build | Test and build result summaries |
-| Flow | Repeatable developer workflow automation |
-| Sync | Optional Git provider integrations |
-| Intelligence | Optional local AI and explicitly configured external providers |
-| Automate | User-approved task automation |
-| Desktop | Tauri desktop workspace |
-| Web | Optional self-hosted team interface |
+The first seven foundation steps are now represented in the repository:
 
-Roadmap items are goals, not release guarantees.
+1. **Project foundation** — package metadata, CLI, CI, contribution and security guidance.
+2. **Configuration** — validated TOML settings and cross-platform user directories.
+3. **Logging** — predictable configurable logging without collecting project data.
+4. **Local storage** — versioned SQLite schema, initialized explicitly by the user.
+5. **Event system** — typed in-process events and subscription lifecycle.
+6. **Diagnostics and module contracts** — explainable local checks and a metadata-only registry. No third-party plugin code is loaded.
+7. **Integration and quality** — CLI commands, tests, and architecture documentation.
 
-## Privacy
+Next product phases:
 
-OMNORA's initial core does not transmit project files or diagnostic data. Future integrations that access networks or external providers must be explicit, documented, and opt-in. Never use OMNORA to inspect repositories or systems without authorization.
+- **Code:** user-authorized project inspection and explainable code-quality signals.
+- **Debug:** local diagnostic workflows and error investigation.
+- **Build:** test and build result summaries.
+- **Flow:** repeatable developer workflow automation.
+- **Intelligence:** optional local AI and explicitly configured external providers.
+- **Integrations:** opt-in Git provider connections with clear permission boundaries.
+- **Interfaces:** desktop workspace first, with an optional self-hosted web interface later.
+
+## Privacy and safety boundaries
+
+The core CLI does not upload project files or diagnostic data. It does not scan repositories automatically. Future project analysis must operate only on paths explicitly supplied by the user. Network-enabled integrations must be opt-in, documented, and separable from offline functionality.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Please report security concerns privately as described in [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report security concerns using [SECURITY.md](SECURITY.md).
 
 ## License
 
