@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from xml.etree import ElementTree
@@ -72,7 +73,7 @@ def parse_junit_report(
             case_duration = float(raw_time)
         except ValueError:
             case_duration = 0.0
-        if case_duration >= 0:
+        if math.isfinite(case_duration) and case_duration >= 0:
             duration += case_duration
 
     total = len(cases)
