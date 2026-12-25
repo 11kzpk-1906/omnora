@@ -52,6 +52,16 @@ omnora inspect ./path/to/project
 
 The first inspector reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits. It does not upload project contents.
 
+## Python maintainability analysis
+
+Analyze Python files in a directory you explicitly choose:
+
+```bash
+omnora analyze-python ./path/to/project
+```
+
+This read-only, bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. It skips common generated/vendor directories, symlinks, oversized files, and files with syntax errors. Complexity is a lightweight branch-count estimate, not a formal quality score; findings are prompts for review, not proof of defects. Source files are never executed, changed, or uploaded.
+
 ## Current capabilities
 
 - Python package and command-line interface.
