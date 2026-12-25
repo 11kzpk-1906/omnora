@@ -59,3 +59,14 @@ def test_empty_project_has_no_findings(tmp_path: Path) -> None:
     assert report.source_files == 0
     assert report.python_files == 0
     assert report.findings == ()
+
+
+def test_health_includes_python_pattern_findings(tmp_path: Path) -> None:
+    (tmp_path / "service.py").write_text(
+        "def collect(items=[]):\n    return items\n", encoding="utf-8"
+    )
+
+    report = build_project_health_report(tmp_path)
+
+    assert report.pattern_findings == 1
+    assert any(item.category == "python-patterns" for item in report.findings)
