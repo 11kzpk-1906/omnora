@@ -178,7 +178,8 @@ class _PatternVisitor(ast.NodeVisitor):
                 "review",
                 node.lineno,
                 f"Dynamic code execution via '{name}' requires careful input validation.",
-                "Prefer explicit parsing or dispatch; never pass untrusted text to dynamic execution.",
+                "Prefer explicit parsing or dispatch; never pass untrusted text "
+                "to dynamic execution.",
             )
         self.generic_visit(node)
 
