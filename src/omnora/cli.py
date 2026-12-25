@@ -457,5 +457,98 @@ def review_patterns(
     console.print("[green]Static analysis complete. No modules were imported or executed.[/green]")
 
 
+@app.command()
+def snapshot(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Save a local project-health snapshot to OMNORA's SQLite history."""
+    config = load_config()
+    database = Database(config.database_path)
+    if database.schema_version() < 2:
+        console.print("[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]")
+        raise typer.Exit(code=1)
+    try:
+        report = build_project_health_report(path)
+        report_json = json.dumps(project_health_to_dict(report), sort_keys=True)
+        snapshot_id = database.save_project_snapshot(report.root, report_json)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Snapshot failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(
+        f"[green]Saved project snapshot #{snapshot_id} for {report.root}.[/green]"
+    )
+
+
+@app.command()
+def history(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    limit: int = typer.Option(10, min=1, max=1_000, help="Number of recent snapshots to show."),
+) -> None:
+    """Review local project-health snapshots and compare the two latest reports."""
+    config = load_config()
+    database = Database(config.database_path)
+    if database.schema_version() < 2:
+        console.print("[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]")
+        raise typer.Exit(code=1)
+    try:
+        snapshots = database.list_project_snapshots(path, limit=limit)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]History lookup failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if not snapshots:
+        console.print("[yellow]No snapshots found. Run 'omnora snapshot <project>'.[/yellow]")
+        return
+
+    def metrics(report_json: str) -> dict[str, int]:
+        data = json.loads(report_json)
+        return {
+            "source_files": int(data.get("source_files", 0)),
+            "python_files": int(data.get("python_files", 0)),
+            "findings": len(data.get("findings", [])),
+            "duplicate_groups": int(data.get("duplicate_groups", 0)),
+            "pattern_findings": int(data.get("pattern_findings", 0)),
+        }
+
+    table = Table(title=f"OMNORA local history · {snapshots[0].project_path}")
+    table.add_column("Snapshot")
+    table.add_column("Created (UTC)")
+    table.add_column("Source files", justify="right")
+    table.add_column("Python files", justify="right")
+    table.add_column("Findings", justify="right")
+    table.add_column("Duplicate groups", justify="right")
+    table.add_column("Pattern findings", justify="right")
+    for item in reversed(snapshots):
+        values = metrics(item.report_json)
+        table.add_row(
+            str(item.snapshot_id),
+            item.created_at,
+            str(values["source_files"]),
+            str(values["python_files"]),
+            str(values["findings"]),
+            str(values["duplicate_groups"]),
+            str(values["pattern_findings"]),
+        )
+    console.print(table)
+
+    if len(snapshots) >= 2:
+        latest = metrics(snapshots[0].report_json)
+        previous = metrics(snapshots[1].report_json)
+        changes = Table(title="Change since previous snapshot")
+        changes.add_column("Metric")
+        changes.add_column("Change", justify="right")
+        for key, label in (
+            ("findings", "Total findings"),
+            ("duplicate_groups", "Duplicate candidate groups"),
+            ("pattern_findings", "Python pattern findings"),
+        ):
+            delta = latest[key] - previous[key]
+            changes.add_row(label, f"{delta:+d}")
+        console.print(changes)
+        console.print("[dim]Changes are raw metric differences, not a quality score.[/dim]")
+    else:
+        console.print("[dim]Save another snapshot to compare project trends.[/dim]")
+
+
 if __name__ == "__main__":
     app()
