@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -14,6 +15,7 @@ from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.duplicates import find_duplicate_python_code
+from omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 
@@ -167,7 +169,7 @@ def find_duplicates(
         findings.add_column("AST nodes", justify="right")
         findings.add_column("Locations")
         for index, group in enumerate(report.groups, start=1):
-            locations = "\n".join(
+            locations = "\\n".join(
                 f"{item.path}:{item.line} ({item.function})" for item in group.locations
             )
             findings.add_row(f"{index} · {group.fingerprint}", str(group.node_count), locations)
@@ -179,6 +181,61 @@ def find_duplicates(
     else:
         console.print("[green]No structural duplicate candidates found.[/green]")
     console.print("[green]Read-only analysis complete. No files were changed or uploaded.[/green]")
+
+
+@app.command()
+def health(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Build a combined, explainable health report for a chosen project directory."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = build_project_health_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Health report failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(project_health_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA project health report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Project", str(report.root))
+    summary.add_row("Source files", str(report.source_files))
+    summary.add_row("Python files", str(report.python_files))
+    summary.add_row("Classes / functions", f"{report.classes} / {report.functions}")
+    summary.add_row("TODO / FIXME markers", str(report.todo_markers))
+    summary.add_row("Duplicate candidate groups", str(report.duplicate_groups))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Findings", str(len(report.findings)))
+    console.print(summary)
+
+    if report.findings:
+        findings = Table(title="Prioritized observations (review before acting)")
+        findings.add_column("Priority")
+        findings.add_column("Category")
+        findings.add_column("Observation")
+        findings.add_column("Next step")
+        for finding in report.findings:
+            findings.add_row(
+                finding.severity.upper(),
+                finding.category,
+                finding.detail,
+                finding.recommendation,
+            )
+        console.print(findings)
+    else:
+        console.print("[green]No reportable signals found within the configured analysis limits.[/green]")
+    console.print("[green]Read-only report complete. No files were changed or uploaded.[/green]")
 
 
 if __name__ == "__main__":
