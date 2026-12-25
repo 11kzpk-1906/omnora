@@ -2,22 +2,23 @@
 
 **Build better. Work smarter. Stay independent.**
 
-OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. Its goal is to make engineering work more understandable and repeatable while reducing avoidable overhead.
+OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. It aims to reduce avoidable engineering overhead through explainable, privacy-respecting developer intelligence.
 
-> OMNORA is in early development. Only the capabilities listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
+> OMNORA is in early development. Only features listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
 
 ## Principles
 
-- **Local-first:** core workflows run on the user's machine.
-- **Privacy by default:** no mandatory account, telemetry, or cloud service.
-- **Useful offline:** core functionality does not require an internet connection.
-- **Modular:** capabilities are independently testable and extensible.
-- **Transparent:** reports explain findings and avoid unsupported claims.
-- **Cross-platform:** target Windows, macOS, and Linux.
+- Local-first and useful offline.
+- No mandatory account, telemetry, or cloud service.
+- Explicit project paths; no automatic repository scanning.
+- Read-only analysis by default.
+- Bounded file counts, file sizes, and report sizes.
+- Transparent findings instead of misleading quality scores.
+- Cross-platform target: Windows, macOS, and Linux.
 
 ## Getting started
 
-Requirements: Python 3.11 or newer.
+Requirements: Python 3.11 or newer. CI validates Python 3.11–3.14.
 
 ```bash
 git clone https://github.com/11kzpk-1906/omnora.git
@@ -36,7 +37,7 @@ omnora version
 omnora doctor
 ```
 
-Initialize the local SQLite store only when you want OMNORA to create it:
+Initialize OMNORA's local SQLite store only when needed:
 
 ```bash
 omnora init
@@ -48,7 +49,7 @@ omnora init
 omnora inspect ./path/to/project
 ```
 
-Reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits.
+Reports supported source-file counts, lines, blank lines, TODO/FIXME markers, and extension counts. Skips common generated/vendor folders and symlinks.
 
 ## Python maintainability analysis
 
@@ -56,7 +57,7 @@ Reports source-file counts, line counts, blank lines, TODO/FIXME markers, and fi
 omnora analyze-python ./path/to/project
 ```
 
-This bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. Complexity is a lightweight branch-count estimate, not a formal quality score. Findings are prompts for review, not proof of defects.
+Uses Python AST to report classes, functions, long functions, branch-heavy functions, and functions with many parameters. Complexity is a lightweight branch-count estimate, not a formal quality score.
 
 ## Python duplicate-code candidates
 
@@ -64,7 +65,7 @@ This bounded AST analysis reports class/function counts and explainable signals 
 omnora find-duplicates ./path/to/project
 ```
 
-The detector compares function-body structure while normalizing local variable names and literal values. Results are similarity candidates for manual review, not proof that functions are behaviorally identical.
+Compares normalized function-body structures. Similarity groups are review candidates, not proof of identical behavior.
 
 ## Combined project health report
 
@@ -73,53 +74,147 @@ omnora health ./path/to/project
 omnora health ./path/to/project --format json
 ```
 
-Combines source inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and analysis-coverage warnings into one prioritized report. JSON output is suitable for local scripts and future integrations. OMNORA intentionally avoids a misleading single-number quality score: each finding includes its category, evidence, and a suggested next step.
+Combines inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and coverage warnings. Findings include evidence and suggested next steps; OMNORA intentionally avoids a single-number code-quality score.
 
-All analysis commands require an explicitly supplied project path. They are local and read-only: source files are not executed, modified, or uploaded.
+Export the combined health report in SARIF 2.1.0 for compatible code-scanning and review tools:
+
+```bash
+omnora health ./path/to/project --format sarif
+```
+
+SARIF results preserve rule IDs, evidence locations when available, severity, and review recommendations. OMNORA reports are advisory; SARIF warning levels are not automatic defect verdicts.
+
+
+## Python bug-prone pattern review
+
+```bash
+omnora review-patterns ./path/to/project
+omnora review-patterns ./path/to/project --format json
+```
+
+Checks for a small set of explainable patterns: mutable default arguments, broad or bare exception handlers, silently discarded exceptions, dynamic `eval`/`exec` calls, and runtime assertions in non-test code. Findings are review prompts, not proof of vulnerabilities or defects. The scanner is static, bounded, and never imports or executes project modules.
+
+
+## Python import and dependency graph
+
+```bash
+omnora dependency-graph ./path/to/project
+omnora dependency-graph ./path/to/project --format json
+```
+
+Builds a static graph of resolvable local Python imports, reports module fan-in/fan-out, and highlights strongly connected import cycles. It does not import modules or execute project code. Dynamic imports and dependencies outside the selected project cannot be resolved reliably and are not represented as local edges.
+
+
+## Python test intelligence
+
+Discover pytest/unittest-style test files and definitions without importing modules or executing tests:
+
+```bash
+omnora discover-tests ./path/to/project
+```
+
+Summarize an existing JUnit XML report generated by your test runner:
+
+```bash
+omnora test-results ./artifacts/junit.xml
+omnora test-results ./artifacts/junit.xml --format json
+```
+
+The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
+
+## Optional local AI explanations
+
+If Ollama is running locally, OMNORA can explain aggregate health metrics:
+
+```bash
+omnora explain-health ./path/to/project --model qwen3.5:2b
+```
+
+The command is opt-in and requires an explicit model name. It accepts only literal loopback IPs (127.0.0.1 or ::1), rejects redirects, and sends aggregate counts only—no source code, file paths, credentials, or repository contents. It does not use a cloud provider. Model output is advisory and may be inaccurate.
+
+
+## Preview-only workflow plans
+
+```bash
+omnora plan-checks ./path/to/project
+omnora plan-checks ./path/to/project --format json
+```
+
+OMNORA reads root-level project manifests and suggests common test, lint, type-check, and build commands. It never executes them. Review every suggested command and run only the checks you want.
+
+
+## Local lint and coverage report ingestion
+
+Parse existing reports produced by your own tools:
+
+```bash
+omnora lint-results ./artifacts/ruff.json
+omnora lint-results ./artifacts/ruff.json --format json
+omnora coverage-results ./artifacts/coverage.xml
+omnora coverage-results ./artifacts/coverage.xml --format json
+```
+
+Ruff JSON and Cobertura/coverage.py XML are read locally with input-size limits. OMNORA summarizes diagnostics and coverage totals; it does not run linters or tests and does not modify source files.
+
+
+## Local project history
+
+Initialize the local SQLite store (this also upgrades older schemas):
+
+```bash
+omnora init
+```
+
+Save a point-in-time report and inspect its history:
+
+```bash
+omnora snapshot ./path/to/project
+omnora history ./path/to/project
+omnora history ./path/to/project --limit 30
+```
+
+Snapshots are stored locally in SQLite and include the report JSON. OMNORA does not upload project data. History compares raw metric changes between snapshots; it does not present them as an automatic quality score.
+
 
 ## Current capabilities
 
-- Python package and command-line interface.
-- Cross-platform per-user config/data directory resolution.
-- Validated TOML configuration with safe defaults.
-- Configurable console logging.
-- Local SQLite storage with explicit initialization and schema versioning.
-- Typed in-process event bus.
-- Structured, read-only runtime diagnostics.
-- Metadata-only module registry with API-version checks.
-- Bounded, read-only source-tree inventory across common language extensions.
-- Python AST maintainability signals.
-- Python structural duplicate-code candidates.
-- Combined, deterministic text/JSON project health reports.
-- Automated tests for the core platform and intelligence modules.
+- Python package and CLI.
+- Cross-platform configuration and data paths.
+- Validated TOML configuration and configurable logging.
+- Local SQLite storage with explicit initialization, schema migration, and project-health snapshot history.
+- Typed in-process event bus, diagnostics, and metadata-only module registry.
+- Bounded source-tree inventory across common language extensions.
+- Python AST maintainability analysis and structural duplicate candidates.
+- Combined text/JSON/SARIF project health reports.
+- Static Python test discovery and bounded JUnit XML ingestion.
+- Local Ruff JSON and coverage XML report ingestion.
+- Static local Python import graph and cycle detection.
+- Conservative Python bug-prone pattern review, integrated into project health reports.
+- Local Ruff/coverage ingestion, preview-only workflow plans, and optional loopback-only AI explanations.
+- Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
 
-The Python foundation and local intelligence layer are being completed before introducing performance-critical Rust components. Planned Python milestones include:
+The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
 
-- Project health and explainable engineering reports.
-- Test discovery and test-result ingestion (without executing tests by default).
-- Import/dependency graph analysis with cycle and coupling signals.
-- Build/test/lint result parsing from user-provided local output.
-- Local workflow automation with explicit previews and confirmation.
 - Optional local AI explanations, disabled unless explicitly configured.
-- More robust JSON/SARIF export and report baselines.
+- Public API stability, resource-limit hardening, packaging, and documentation.
+- Final cross-platform validation and release readiness.
 
-After the Python APIs, tests, resource limits, and documentation are stable, Rust can be introduced behind narrow, optional interfaces for measured performance bottlenecks. The Python implementation remains the portable reference behavior.
+Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
 
-## Privacy and resource boundaries
+## Privacy and safety
 
-- No mandatory account, telemetry, cloud service, or network connection.
-- No automatic repository scanning.
-- Explicit project path required for analysis.
+- No mandatory network connection, account, or telemetry.
+- No source execution, modification, or upload during analysis.
+- No automatic scans; the user supplies the project path.
 - Symlinks and common generated/vendor directories are skipped.
-- File-count and per-file size limits keep scans bounded.
-- No source execution, modification, or upload.
-- Any future integrations or automation must be opt-in and permission-scoped.
+- File-count, per-file, aggregate, and report-size limits protect resources.
+- Future automation and integrations must be opt-in and permission-scoped.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report security concerns using [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Report security concerns using [SECURITY.md](SECURITY.md).
 
 ## License
 

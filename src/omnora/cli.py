@@ -14,10 +14,26 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
+from omnora.intelligence.dependencies import analyze_python_imports
 from omnora.intelligence.duplicates import find_duplicate_python_code
-from omnora.intelligence.health import build_project_health_report, project_health_to_dict
+from omnora.intelligence.explain import OllamaExplainer
+from omnora.intelligence.health import (
+    build_project_health_report,
+    project_health_to_dict,
+    project_health_to_sarif,
+)
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
+from omnora.intelligence.test_discovery import discover_python_tests
+from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
+from omnora.intelligence.tool_reports import (
+    coverage_report_to_dict,
+    parse_coverage_xml_report,
+    parse_ruff_json_report,
+    ruff_report_to_dict,
+)
+from omnora.intelligence.workflow import build_workflow_plan, workflow_plan_to_dict
 
 app = typer.Typer(
     name="omnora",
@@ -102,7 +118,9 @@ def inspect(
             extensions.add_row(extension, str(count))
         console.print(extensions)
 
-    console.print("[green]Read-only inspection complete. No files were changed or uploaded.[/green]")
+    console.print(
+        "[green]Read-only inspection complete. No files were changed or uploaded.[/green]"
+    )
 
 
 @app.command("analyze-python")
@@ -192,8 +210,8 @@ def health(
 ) -> None:
     """Build a combined, explainable health report for a chosen project directory."""
     selected_format = output_format.lower()
-    if selected_format not in {"text", "json"}:
-        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    if selected_format not in {"text", "json", "sarif"}:
+        raise typer.BadParameter("Choose 'text', 'json', or 'sarif'.")
 
     try:
         report = build_project_health_report(path)
@@ -203,6 +221,9 @@ def health(
 
     if selected_format == "json":
         console.print(json.dumps(project_health_to_dict(report), indent=2), markup=False)
+        return
+    if selected_format == "sarif":
+        console.print(json.dumps(project_health_to_sarif(report), indent=2), markup=False)
         return
 
     summary = Table(title="OMNORA project health report")
@@ -214,6 +235,7 @@ def health(
     summary.add_row("Classes / functions", f"{report.classes} / {report.functions}")
     summary.add_row("TODO / FIXME markers", str(report.todo_markers))
     summary.add_row("Duplicate candidate groups", str(report.duplicate_groups))
+    summary.add_row("Python pattern findings", str(report.pattern_findings))
     summary.add_row("Files skipped", str(report.files_skipped))
     summary.add_row("Syntax errors", str(report.syntax_errors))
     summary.add_row("Findings", str(len(report.findings)))
@@ -234,8 +256,455 @@ def health(
             )
         console.print(findings)
     else:
-        console.print("[green]No reportable signals found within the configured analysis limits.[/green]")
+        console.print(
+            "[green]No reportable signals found within the configured analysis limits.[/green]"
+        )
     console.print("[green]Read-only report complete. No files were changed or uploaded.[/green]")
+
+
+@app.command("discover-tests")
+def discover_tests(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Discover Python test files and definitions without importing or running them."""
+    try:
+        report = discover_python_tests(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Test discovery failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    summary = Table(title="OMNORA static Python test discovery")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Project", str(report.root))
+    summary.add_row("Python files examined", str(report.files_examined))
+    summary.add_row("Test files", str(report.test_files))
+    summary.add_row("Test functions / methods", str(report.test_functions))
+    summary.add_row("Test classes", str(report.test_classes))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    console.print(summary)
+
+    if report.files:
+        details = Table(title="Discovered test files")
+        details.add_column("File")
+        details.add_column("Functions", justify="right")
+        details.add_column("Classes", justify="right")
+        for item in report.files:
+            details.add_row(str(item.path), str(item.test_functions), str(item.test_classes))
+        console.print(details)
+    console.print(
+        "[green]Static discovery complete. No modules were imported and no tests were run.[/green]"
+    )
+
+
+@app.command("test-results")
+def test_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local JUnit XML report without running its tests."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = parse_junit_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Test report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(result_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA JUnit test results")
+    summary.add_column("Outcome", style="cyan")
+    summary.add_column("Count", justify="right")
+    summary.add_row("Total test cases", str(report.test_cases))
+    summary.add_row("Passed", str(report.passed))
+    summary.add_row("Failures", str(report.failures))
+    summary.add_row("Errors", str(report.errors))
+    summary.add_row("Skipped", str(report.skipped))
+    summary.add_row("Duration (seconds)", f"{report.duration_seconds:.3f}")
+    console.print(summary)
+    console.print("[green]Local report parsed. No tests were executed.[/green]")
+
+
+@app.command("dependency-graph")
+def dependency_graph(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Analyze local Python imports, module coupling, and dependency cycles."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = analyze_python_imports(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Dependency analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = {
+            "root": str(report.root),
+            "modules_analyzed": report.modules_analyzed,
+            "edges": report.edges,
+            "files_skipped": report.files_skipped,
+            "syntax_errors": report.syntax_errors,
+            "external_imports": report.external_imports,
+            "modules": [
+                {
+                    "name": item.name,
+                    "path": str(item.path),
+                    "dependencies": list(item.dependencies),
+                    "dependents": list(item.dependents),
+                }
+                for item in report.modules
+            ],
+            "cycles": [list(item.modules) for item in report.cycles],
+        }
+        console.print(json.dumps(payload, indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Python dependency graph")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Modules analyzed", str(report.modules_analyzed))
+    summary.add_row("Local dependency edges", str(report.edges))
+    summary.add_row("External/unresolved imports", str(report.external_imports))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Dependency cycles", str(len(report.cycles)))
+    console.print(summary)
+
+    if report.modules:
+        details = Table(title="Module coupling")
+        details.add_column("Module")
+        details.add_column("Imports", justify="right")
+        details.add_column("Imported by", justify="right")
+        details.add_column("Dependencies")
+        for item in report.modules:
+            details.add_row(
+                item.name,
+                str(len(item.dependencies)),
+                str(len(item.dependents)),
+                ", ".join(item.dependencies) or "—",
+            )
+        console.print(details)
+
+    if report.cycles:
+        cycle_table = Table(title="Import cycles to review")
+        cycle_table.add_column("Modules")
+        for cycle in report.cycles:
+            cycle_table.add_row(" → ".join(cycle.modules))
+        console.print(cycle_table)
+    else:
+        console.print("[green]No local import cycles detected.[/green]")
+    console.print(
+        "[green]Static analysis complete. Modules were not imported or executed.[/green]"
+    )
+
+
+@app.command("review-patterns")
+def review_patterns(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Review conservative bug-prone patterns in Python source files."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = analyze_python_patterns(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Pattern analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(pattern_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Python pattern review")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Python files analyzed", str(report.files_analyzed))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Findings", str(len(report.findings)))
+    summary.add_row("Findings truncated", str(report.findings_truncated))
+    console.print(summary)
+
+    if report.findings:
+        details = Table(title="Review candidates (not automatic defect verdicts)")
+        details.add_column("Rule")
+        details.add_column("Severity")
+        details.add_column("Location")
+        details.add_column("Observation")
+        details.add_column("Recommendation")
+        for item in report.findings:
+            details.add_row(
+                item.rule_id,
+                item.severity,
+                f"{item.path}:{item.line}",
+                item.message,
+                item.recommendation,
+            )
+        console.print(details)
+    else:
+        console.print("[green]No configured Python patterns were found.[/green]")
+    console.print("[green]Static analysis complete. No modules were imported or executed.[/green]")
+
+
+@app.command()
+def snapshot(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Save a local project-health snapshot to OMNORA's SQLite history."""
+    config = load_config()
+    database = Database(config.database_path)
+    if database.schema_version() < 2:
+        console.print(
+            "[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]"
+        )
+        raise typer.Exit(code=1)
+    try:
+        report = build_project_health_report(path)
+        report_json = json.dumps(project_health_to_dict(report), sort_keys=True)
+        snapshot_id = database.save_project_snapshot(report.root, report_json)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Snapshot failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(
+        f"[green]Saved project snapshot #{snapshot_id} for {report.root}.[/green]"
+    )
+
+
+@app.command()
+def history(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    limit: int = typer.Option(10, min=1, max=1_000, help="Number of recent snapshots to show."),
+) -> None:
+    """Review local project-health snapshots and compare the two latest reports."""
+    config = load_config()
+    database = Database(config.database_path)
+    if database.schema_version() < 2:
+        console.print(
+            "[yellow]Run 'omnora init' to initialize or upgrade local history first.[/yellow]"
+        )
+        raise typer.Exit(code=1)
+    try:
+        snapshots = database.list_project_snapshots(path, limit=limit)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]History lookup failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if not snapshots:
+        console.print("[yellow]No snapshots found. Run 'omnora snapshot <project>'.[/yellow]")
+        return
+
+    def metrics(report_json: str) -> dict[str, int]:
+        data = json.loads(report_json)
+        return {
+            "source_files": int(data.get("source_files", 0)),
+            "python_files": int(data.get("python_files", 0)),
+            "findings": len(data.get("findings", [])),
+            "duplicate_groups": int(data.get("duplicate_groups", 0)),
+            "pattern_findings": int(data.get("pattern_findings", 0)),
+        }
+
+    table = Table(title=f"OMNORA local history · {snapshots[0].project_path}")
+    table.add_column("Snapshot")
+    table.add_column("Created (UTC)")
+    table.add_column("Source files", justify="right")
+    table.add_column("Python files", justify="right")
+    table.add_column("Findings", justify="right")
+    table.add_column("Duplicate groups", justify="right")
+    table.add_column("Pattern findings", justify="right")
+    for item in reversed(snapshots):
+        values = metrics(item.report_json)
+        table.add_row(
+            str(item.snapshot_id),
+            item.created_at,
+            str(values["source_files"]),
+            str(values["python_files"]),
+            str(values["findings"]),
+            str(values["duplicate_groups"]),
+            str(values["pattern_findings"]),
+        )
+    console.print(table)
+
+    if len(snapshots) >= 2:
+        latest = metrics(snapshots[0].report_json)
+        previous = metrics(snapshots[1].report_json)
+        changes = Table(title="Change since previous snapshot")
+        changes.add_column("Metric")
+        changes.add_column("Change", justify="right")
+        for key, label in (
+            ("findings", "Total findings"),
+            ("duplicate_groups", "Duplicate candidate groups"),
+            ("pattern_findings", "Python pattern findings"),
+        ):
+            delta = latest[key] - previous[key]
+            changes.add_row(label, f"{delta:+d}")
+        console.print(changes)
+        console.print("[dim]Changes are raw metric differences, not a quality score.[/dim]")
+    else:
+        console.print("[dim]Save another snapshot to compare project trends.[/dim]")
+
+
+@app.command("lint-results")
+def lint_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local Ruff JSON report without running the linter."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = parse_ruff_json_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Lint report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(ruff_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Ruff report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Diagnostics", str(report.diagnostics))
+    summary.add_row("Files affected", str(report.files_affected))
+    console.print(summary)
+
+    if report.findings:
+        details = Table(title="Lint diagnostics")
+        details.add_column("Rule")
+        details.add_column("Location")
+        details.add_column("Message")
+        for item in report.findings:
+            details.add_row(item.code, f"{item.path}:{item.line}:{item.column}", item.message)
+        console.print(details)
+    console.print("[green]Local lint report parsed. No linter was executed.[/green]")
+
+
+@app.command("coverage-results")
+def coverage_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local coverage XML report without running tests."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = parse_coverage_xml_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Coverage report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(coverage_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA coverage report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row(
+        "Line coverage",
+        f"{report.lines_covered}/{report.lines_valid} ({report.line_percent:.2f}%)",
+    )
+    branch_percent = (
+        f"{report.branch_percent:.2f}%"
+        if report.branch_percent is not None
+        else "not reported"
+    )
+    summary.add_row(
+        "Branch coverage",
+        f"{report.branches_covered}/{report.branches_valid} ({branch_percent})",
+    )
+    console.print(summary)
+    console.print("[green]Local coverage report parsed. No tests were executed.[/green]")
+
+
+@app.command("plan-checks")
+def plan_checks(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Preview common project checks from manifests; never execute commands."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = build_workflow_plan(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Workflow plan failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(workflow_plan_to_dict(report), indent=2), markup=False)
+        return
+
+    console.print(f"[bold]Project types:[/bold] {', '.join(report.project_types) or 'Unknown'}")
+    if report.steps:
+        table = Table(title="Suggested checks — preview only")
+        table.add_column("Step")
+        table.add_column("Command")
+        table.add_column("Detected from")
+        table.add_column("Reason")
+        for item in report.steps:
+            table.add_row(item.name, item.command, item.manifest, item.reason)
+        console.print(table)
+    else:
+        console.print("[yellow]No checks could be inferred from supported manifests.[/yellow]")
+    for note in report.notes:
+        console.print(f"[dim]{note}[/dim]")
+
+
+@app.command("explain-health")
+def explain_health(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    model: str = typer.Option(..., "--model", help="Explicit local Ollama model name."),
+    base_url: str = typer.Option(
+        "http://127.0.0.1:11434",
+        "--base-url",
+        help="Literal loopback Ollama address only.",
+    ),
+    timeout_seconds: int = typer.Option(30, min=1, max=120, help="Local request timeout."),
+) -> None:
+    """Explain aggregate project-health metrics with an explicitly selected local model."""
+    try:
+        report = build_project_health_report(path)
+        explanation = OllamaExplainer(
+            model,
+            base_url=base_url,
+            timeout_seconds=timeout_seconds,
+        ).explain(report)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Local explanation failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[bold]Local model:[/bold] {explanation.model}")
+    console.print("[dim]Generated locally from aggregate metrics; review independently.[/dim]")
+    console.print(explanation.explanation, markup=False)
 
 
 if __name__ == "__main__":

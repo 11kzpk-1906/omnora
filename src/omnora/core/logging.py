@@ -18,12 +18,12 @@ def configure_logging(level: str = "INFO") -> logging.Logger:
     logger.propagate = False
 
     if not logger.handlers:
-        handler = logging.StreamHandler()
-        handler.setFormatter(
+        stream_handler = logging.StreamHandler()
+        stream_handler.setFormatter(
             logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
         )
-        logger.addHandler(handler)
+        logger.addHandler(stream_handler)
 
-    for handler in logger.handlers:
-        handler.setLevel(getattr(logging, normalized))
+    for configured_handler in logger.handlers:
+        configured_handler.setLevel(getattr(logging, normalized))
     return logger

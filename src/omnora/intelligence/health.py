@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -9,6 +10,7 @@ from typing import Literal
 from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.patterns import analyze_python_patterns
 
 Severity = Literal["review", "info", "incomplete"]
 
@@ -36,6 +38,8 @@ class ProjectHealthReport:
     functions: int
     todo_markers: int
     duplicate_groups: int
+    pattern_findings: int
+    patterns_truncated: bool
     files_skipped: int
     syntax_errors: int
     findings: tuple[HealthFinding, ...]
@@ -61,6 +65,9 @@ def build_project_health_report(
         project, max_files=max_files, max_file_bytes=max_file_bytes
     )
     duplicates = find_duplicate_python_code(
+        project, max_files=max_files, max_file_bytes=max_file_bytes
+    )
+    patterns = analyze_python_patterns(
         project, max_files=max_files, max_file_bytes=max_file_bytes
     )
 
@@ -100,6 +107,26 @@ def build_project_health_report(
             )
         )
 
+    for pattern_finding in patterns.findings:
+        findings.append(
+            HealthFinding(
+                category="python-patterns",
+                severity="info" if pattern_finding.severity == "info" else "review",
+                title=(
+                    f"Review {pattern_finding.rule_id}: "
+                    f"{pattern_finding.path}:{pattern_finding.line}"
+                ),
+                detail=(
+                    f"{pattern_finding.path}:{pattern_finding.line} — "
+                    f"{pattern_finding.message}"
+                ),
+                recommendation=pattern_finding.recommendation,
+                locations=(
+                    f"{pattern_finding.path}:{pattern_finding.line}",
+                ),
+            )
+        )
+
     if inventory.todo_markers:
         findings.append(
             HealthFinding(
@@ -118,12 +145,14 @@ def build_project_health_report(
         inventory.files_skipped,
         maintainability.files_skipped,
         duplicates.files_skipped,
+        patterns.files_skipped,
     )
     syntax_errors = max(
         maintainability.syntax_errors,
         duplicates.syntax_errors,
+        patterns.syntax_errors,
     )
-    if skipped or syntax_errors:
+    if skipped or syntax_errors or patterns.findings_truncated:
         findings.append(
             HealthFinding(
                 category="analysis-coverage",
@@ -131,7 +160,8 @@ def build_project_health_report(
                 title="Some files were not fully analyzed",
                 detail=(
                     f"{skipped} file(s) skipped and {syntax_errors} Python "
-                    "syntax error(s) encountered by Python analyzers."
+                    "syntax error(s) encountered by Python analyzers. "
+                    f"Pattern findings capped: {patterns.findings_truncated}."
                 ),
                 recommendation=(
                     "Review skipped-file limits and syntax errors before "
@@ -157,6 +187,8 @@ def build_project_health_report(
         functions=maintainability.functions,
         todo_markers=inventory.todo_markers,
         duplicate_groups=len(duplicates.groups),
+        pattern_findings=len(patterns.findings),
+        patterns_truncated=patterns.findings_truncated,
         files_skipped=skipped,
         syntax_errors=syntax_errors,
         findings=tuple(findings),
@@ -168,3 +200,82 @@ def project_health_to_dict(report: ProjectHealthReport) -> dict[str, object]:
     result = asdict(report)
     result["root"] = str(report.root)
     return result
+
+
+
+def project_health_to_sarif(report: ProjectHealthReport) -> dict[str, object]:
+    """Convert health findings to a SARIF 2.1.0 document for code-scanning tools."""
+    from omnora import __version__
+
+    rule_findings: dict[str, HealthFinding] = {}
+    results: list[dict[str, object]] = []
+    for finding in report.findings:
+        rule_id = f"OMNORA/{finding.category}"
+        rule_findings.setdefault(rule_id, finding)
+        level = "note" if finding.severity == "info" else "warning"
+        result: dict[str, object] = {
+            "ruleId": rule_id,
+            "level": level,
+            "message": {"text": finding.detail},
+            "properties": {
+                "severity": finding.severity,
+                "recommendation": finding.recommendation,
+            },
+        }
+        locations: list[dict[str, object]] = []
+        for location in finding.locations:
+            match = re.match(r"^(.*?):(\d+)(?:\s|$)", location)
+            if match:
+                uri = match.group(1).replace("\\", "/")
+                locations.append(
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": uri},
+                            "region": {"startLine": int(match.group(2))},
+                        }
+                    }
+                )
+        if locations:
+            result["locations"] = locations
+        results.append(result)
+
+    rule_ids = sorted(rule_findings)
+    rules = [
+        {
+            "id": rule_id,
+            "shortDescription": {"text": rule_findings[rule_id].title},
+            "help": {"text": rule_findings[rule_id].recommendation},
+            "defaultConfiguration": {"level": "warning"},
+        }
+        for rule_id in rule_ids
+    ]
+    rule_indexes = {rule_id: index for index, rule_id in enumerate(rule_ids)}
+    for result in results:
+        result["ruleIndex"] = rule_indexes[str(result["ruleId"])]
+
+    return {
+        "$schema": (
+            "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/"
+            "master/Schemata/sarif-schema-2.1.0.json"
+        ),
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "OMNORA",
+                        "version": __version__,
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+                "properties": {
+                    "projectRoot": str(report.root),
+                    "sourceFiles": report.source_files,
+                    "pythonFiles": report.python_files,
+                    "filesSkipped": report.files_skipped,
+                    "syntaxErrors": report.syntax_errors,
+                },
+            }
+        ],
+    }
