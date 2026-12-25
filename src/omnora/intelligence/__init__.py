@@ -17,6 +17,7 @@ from omnora.intelligence.health import (
     ProjectHealthReport,
     build_project_health_report,
     project_health_to_dict,
+    project_health_to_sarif,
 )
 from omnora.intelligence.inspector import InspectionReport, inspect_project
 from omnora.intelligence.maintainability import (
@@ -69,6 +70,7 @@ __all__ = [
     "parse_junit_report",
     "pattern_report_to_dict",
     "project_health_to_dict",
+    "project_health_to_sarif",
     "result_report_to_dict",
     "result_report_to_json",
 ]
