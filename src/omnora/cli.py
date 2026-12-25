@@ -18,6 +18,8 @@ from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.test_discovery import discover_python_tests
+from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 
 app = typer.Typer(
     name="omnora",
