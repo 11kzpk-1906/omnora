@@ -69,3 +69,19 @@ def test_module_registry_checks_api_and_duplicates() -> None:
 def test_logging_rejects_unknown_level() -> None:
     with pytest.raises(ValueError, match="Unsupported log level"):
         configure_logging("LOUD")
+
+
+def test_database_refuses_newer_schema(tmp_path: Path) -> None:
+    import sqlite3
+
+    database_path = tmp_path / "future.db"
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "CREATE TABLE omnora_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO omnora_metadata (key, value) VALUES ('schema_version', '99')"
+        )
+
+    with pytest.raises(RuntimeError, match="refusing to downgrade"):
+        Database(database_path).initialize()
