@@ -1,8 +1,9 @@
 """Tests for conservative Python bug-prone pattern checks."""
 
+import json
 from pathlib import Path
 
-from omnora.intelligence.patterns import analyze_python_patterns
+from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
 
 
 def test_detects_common_review_patterns_and_skips_test_asserts(tmp_path: Path) -> None:
@@ -64,3 +65,15 @@ def test_pattern_analysis_validates_limits(tmp_path: Path) -> None:
         assert "positive integers" in str(exc)
     else:
         raise AssertionError("Expected a ValueError for an invalid analysis limit.")
+
+
+def test_pattern_report_is_json_compatible(tmp_path: Path) -> None:
+    (tmp_path / "service.py").write_text(
+        "def collect(items=[]):\n    return items\n", encoding="utf-8"
+    )
+
+    report = analyze_python_patterns(tmp_path)
+    payload = pattern_report_to_dict(report)
+
+    assert json.loads(json.dumps(payload))["findings"][0]["rule_id"] == "PY001"
+    assert payload["findings"][0]["path"] == "service.py"
