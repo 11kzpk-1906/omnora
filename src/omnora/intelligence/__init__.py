@@ -1,6 +1,6 @@
 """Optional, local-first code intelligence capabilities."""
 
-from omnora.intelligence.duplicates import (
+from omnora.intelligence.dependencies import (\n    DependencyGraphReport,\n    ImportCycle,\n    ModuleDependency,\n    analyze_python_imports,\n)\nfrom omnora.intelligence.duplicates import (
     DuplicateCodeGroup,
     DuplicateCodeReport,
     DuplicateLocation,
@@ -20,7 +20,7 @@ from omnora.intelligence.test_discovery import TestDiscoveryReport, TestFile, di
 )
 
 __all__ = [
-    "DuplicateCodeGroup",
+    "DependencyGraphReport",\n    "ImportCycle",\n    "ModuleDependency",\n    "DuplicateCodeGroup",
     "DuplicateCodeReport",
     "DuplicateLocation",
     "HealthFinding",
@@ -28,7 +28,7 @@ __all__ = [
     "MaintainabilityFinding",
     "ProjectHealthReport",
     "PythonAnalysisReport",\n    "TestDiscoveryReport",\n    "TestFile",\n    "TestResultReport",
-    "analyze_python_project",
+    "analyze_python_project",\n    "analyze_python_imports",
     "build_project_health_report",
     "find_duplicate_python_code",
     "inspect_project",
