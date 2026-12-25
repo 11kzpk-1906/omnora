@@ -1,4 +1,4 @@
-"""Tests for the initial OMNORA CLI."""
+"""CLI integration tests."""
 
 from typer.testing import CliRunner
 
@@ -10,14 +10,29 @@ runner = CliRunner()
 
 def test_version_command() -> None:
     result = runner.invoke(app, ["version"])
-
     assert result.exit_code == 0
     assert __version__ in result.stdout
 
 
 def test_doctor_command() -> None:
     result = runner.invoke(app, ["doctor"])
-
     assert result.exit_code == 0
     assert "environment diagnostics" in result.stdout
-    assert "Network access" in result.stdout
+    assert "Network" in result.stdout
+    assert "No network requests" in result.stdout
+
+
+def test_config_path_command() -> None:
+    result = runner.invoke(app, ["config-path"])
+    assert result.exit_code == 0
+    assert "omnora" in result.stdout.lower()
+
+
+def test_init_command_creates_local_database(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    result = runner.invoke(app, ["init"])
+    assert result.exit_code == 0
+    assert (tmp_path / "data" / "omnora.sqlite3").exists()
