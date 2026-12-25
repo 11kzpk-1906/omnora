@@ -1,8 +1,8 @@
 """Public API and command registration smoke tests."""
 
-import omnora.intelligence as intelligence
 from typer.testing import CliRunner
 
+import omnora.intelligence as intelligence
 from omnora.cli import app
 
 
