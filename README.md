@@ -2,18 +2,19 @@
 
 **Build better. Work smarter. Stay independent.**
 
-OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. Its goal is to make engineering work more understandable and repeatable while reducing avoidable overhead.
+OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. It aims to reduce avoidable engineering overhead through explainable, privacy-respecting developer intelligence.
 
-> OMNORA is in early development. Only the capabilities listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
+> OMNORA is in early development. Only features listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
 
 ## Principles
 
-- **Local-first:** core workflows run on the user's machine.
-- **Privacy by default:** no mandatory account, telemetry, or cloud service.
-- **Useful offline:** core functionality does not require an internet connection.
-- **Modular:** capabilities are independently testable and extensible.
-- **Transparent:** reports explain findings and avoid unsupported claims.
-- **Cross-platform:** target Windows, macOS, and Linux.
+- Local-first and useful offline.
+- No mandatory account, telemetry, or cloud service.
+- Explicit project paths; no automatic repository scanning.
+- Read-only analysis by default.
+- Bounded file counts, file sizes, and report sizes.
+- Transparent findings instead of misleading quality scores.
+- Cross-platform target: Windows, macOS, and Linux.
 
 ## Getting started
 
@@ -36,7 +37,7 @@ omnora version
 omnora doctor
 ```
 
-Initialize the local SQLite store only when you want OMNORA to create it:
+Initialize OMNORA's local SQLite store only when needed:
 
 ```bash
 omnora init
@@ -48,7 +49,7 @@ omnora init
 omnora inspect ./path/to/project
 ```
 
-Reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits.
+Reports supported source-file counts, lines, blank lines, TODO/FIXME markers, and extension counts. Skips common generated/vendor folders and symlinks.
 
 ## Python maintainability analysis
 
@@ -56,7 +57,7 @@ Reports source-file counts, line counts, blank lines, TODO/FIXME markers, and fi
 omnora analyze-python ./path/to/project
 ```
 
-This bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. Complexity is a lightweight branch-count estimate, not a formal quality score. Findings are prompts for review, not proof of defects.
+Uses Python AST to report classes, functions, long functions, branch-heavy functions, and functions with many parameters. Complexity is a lightweight branch-count estimate, not a formal quality score.
 
 ## Python duplicate-code candidates
 
@@ -64,7 +65,7 @@ This bounded AST analysis reports class/function counts and explainable signals 
 omnora find-duplicates ./path/to/project
 ```
 
-The detector compares function-body structure while normalizing local variable names and literal values. Results are similarity candidates for manual review, not proof that functions are behaviorally identical.
+Compares normalized function-body structures. Similarity groups are review candidates, not proof of identical behavior.
 
 ## Combined project health report
 
@@ -73,53 +74,75 @@ omnora health ./path/to/project
 omnora health ./path/to/project --format json
 ```
 
-Combines source inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and analysis-coverage warnings into one prioritized report. JSON output is suitable for local scripts and future integrations. OMNORA intentionally avoids a misleading single-number quality score: each finding includes its category, evidence, and a suggested next step.
+Combines inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and coverage warnings. Findings include evidence and suggested next steps; OMNORA intentionally avoids a single-number code-quality score.
 
-## Python import and dependency graph\n\n```bash\nomnora dependency-graph ./path/to/project\nomnora dependency-graph ./path/to/project --format json\n```\n\nBuilds a static graph of resolvable local Python imports, reports module fan-in/fan-out and highlights strongly connected import cycles. It does not import modules or execute project code. Dynamic imports and dependencies outside the selected project cannot be resolved reliably and are not represented as local edges.\n\n## Python test intelligence\n\nDiscover pytest/unittest-style test files and definitions without importing modules or running tests:\n\n```bash\nomnora discover-tests ./path/to/project\n```\n\nSummarize an existing JUnit XML report produced by your own test runner:\n\n```bash\nomnora test-results ./artifacts/junit.xml\nomnora test-results ./artifacts/junit.xml --format json\n```\n\nThe report parser is local, size-bounded, rejects DTD/entity declarations, and never executes tests. It reports pass/failure/error/skipped counts and duration.\n\nAll analysis commands require an explicitly supplied project path or report file. They are local and read-only: source files are not executed, modified, or uploaded.
+## Python import and dependency graph
+
+```bash
+omnora dependency-graph ./path/to/project
+omnora dependency-graph ./path/to/project --format json
+```
+
+Builds a static graph of resolvable local Python imports, reports module fan-in/fan-out, and highlights strongly connected import cycles. It does not import modules or execute project code. Dynamic imports and dependencies outside the selected project cannot be resolved reliably and are not represented as local edges.
+
+
+## Python test intelligence
+
+Discover pytest/unittest-style test files and definitions without importing modules or executing tests:
+
+```bash
+omnora discover-tests ./path/to/project
+```
+
+Summarize an existing JUnit XML report generated by your test runner:
+
+```bash
+omnora test-results ./artifacts/junit.xml
+omnora test-results ./artifacts/junit.xml --format json
+```
+
+The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
 
 ## Current capabilities
 
-- Python package and command-line interface.
-- Cross-platform per-user config/data directory resolution.
-- Validated TOML configuration with safe defaults.
-- Configurable console logging.
+- Python package and CLI.
+- Cross-platform configuration and data paths.
+- Validated TOML configuration and configurable logging.
 - Local SQLite storage with explicit initialization and schema versioning.
-- Typed in-process event bus.
-- Structured, read-only runtime diagnostics.
-- Metadata-only module registry with API-version checks.
-- Bounded, read-only source-tree inventory across common language extensions.
-- Python AST maintainability signals.
-- Python structural duplicate-code candidates.
-- Combined, deterministic text/JSON project health reports.\n- Static Python test discovery and bounded JUnit XML report ingestion.\n- Static local Python import graph and cycle detection.
-- Automated tests for the core platform and intelligence modules.
+- Typed in-process event bus, diagnostics, and metadata-only module registry.
+- Bounded source-tree inventory across common language extensions.
+- Python AST maintainability analysis and structural duplicate candidates.
+- Combined text/JSON project health reports.
+- Static Python test discovery and bounded JUnit XML ingestion.
+- Static local Python import graph and cycle detection.
+- Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
 
-The Python foundation and local intelligence layer are being completed before introducing performance-critical Rust components. Planned Python milestones include:
+The Python core will be completed before Rust is introduced. Planned work includes:
 
-- Project health and explainable engineering reports.
-- Test discovery and test-result ingestion (without executing tests by default).
-- Import/dependency graph analysis with cycle and coupling signals.
-- Build/test/lint result parsing from user-provided local output.
-- Local workflow automation with explicit previews and confirmation.
+- Static import/dependency graph and cycle analysis.
+- Build, test, and lint result ingestion.
+- Safer project-level workflow automation with previews and explicit confirmation.
+- Local report history and trend comparisons using SQLite.
+- JSON/SARIF exports and report baselines.
 - Optional local AI explanations, disabled unless explicitly configured.
-- More robust JSON/SARIF export and report baselines.
+- API stability, resource-limit hardening, packaging, and documentation.
 
-After the Python APIs, tests, resource limits, and documentation are stable, Rust can be introduced behind narrow, optional interfaces for measured performance bottlenecks. The Python implementation remains the portable reference behavior.
+Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
 
-## Privacy and resource boundaries
+## Privacy and safety
 
-- No mandatory account, telemetry, cloud service, or network connection.
-- No automatic repository scanning.
-- Explicit project path required for analysis.
+- No mandatory network connection, account, or telemetry.
+- No source execution, modification, or upload during analysis.
+- No automatic scans; the user supplies the project path.
 - Symlinks and common generated/vendor directories are skipped.
-- File-count and per-file size limits keep scans bounded.
-- No source execution, modification, or upload.
-- Any future integrations or automation must be opt-in and permission-scoped.
+- File-count, per-file, aggregate, and report-size limits protect resources.
+- Future automation and integrations must be opt-in and permission-scoped.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report security concerns using [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Report security concerns using [SECURITY.md](SECURITY.md).
 
 ## License
 
