@@ -106,7 +106,6 @@ def build_project_health_report(
             )
         )
 
-
     for item in patterns.findings:
         findings.append(
             HealthFinding(
