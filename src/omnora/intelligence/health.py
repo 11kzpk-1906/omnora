@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from pathlib import Path
+import re
 from typing import Literal
 
 from omnora.intelligence.duplicates import find_duplicate_python_code
@@ -191,3 +192,82 @@ def project_health_to_dict(report: ProjectHealthReport) -> dict[str, object]:
     result = asdict(report)
     result["root"] = str(report.root)
     return result
+
+
+
+def project_health_to_sarif(report: ProjectHealthReport) -> dict[str, object]:
+    """Convert health findings to a SARIF 2.1.0 document for code-scanning tools."""
+    from omnora import __version__
+
+    rule_findings: dict[str, HealthFinding] = {}
+    results: list[dict[str, object]] = []
+    for finding in report.findings:
+        rule_id = f"OMNORA/{finding.category}"
+        rule_findings.setdefault(rule_id, finding)
+        level = "note" if finding.severity == "info" else "warning"
+        result: dict[str, object] = {
+            "ruleId": rule_id,
+            "level": level,
+            "message": {"text": finding.detail},
+            "properties": {
+                "severity": finding.severity,
+                "recommendation": finding.recommendation,
+            },
+        }
+        locations: list[dict[str, object]] = []
+        for location in finding.locations:
+            match = re.match(r"^(.*?):(\d+)(?:\s|$)", location)
+            if match:
+                uri = match.group(1).replace("\\", "/")
+                locations.append(
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": uri},
+                            "region": {"startLine": int(match.group(2))},
+                        }
+                    }
+                )
+        if locations:
+            result["locations"] = locations
+        results.append(result)
+
+    rule_ids = sorted(rule_findings)
+    rules = [
+        {
+            "id": rule_id,
+            "shortDescription": {"text": rule_findings[rule_id].title},
+            "help": {"text": rule_findings[rule_id].recommendation},
+            "defaultConfiguration": {"level": "warning"},
+        }
+        for rule_id in rule_ids
+    ]
+    rule_indexes = {rule_id: index for index, rule_id in enumerate(rule_ids)}
+    for result in results:
+        result["ruleIndex"] = rule_indexes[str(result["ruleId"])]
+
+    return {
+        "$schema": (
+            "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/"
+            "master/Schemata/sarif-schema-2.1.0.json"
+        ),
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "OMNORA",
+                        "version": __version__,
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+                "properties": {
+                    "projectRoot": str(report.root),
+                    "sourceFiles": report.source_files,
+                    "pythonFiles": report.python_files,
+                    "filesSkipped": report.files_skipped,
+                    "syntaxErrors": report.syntax_errors,
+                },
+            }
+        ],
+    }
