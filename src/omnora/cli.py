@@ -19,6 +19,7 @@ from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.health import build_project_health_report, project_health_to_dict
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 
@@ -219,6 +220,7 @@ def health(
     summary.add_row("Classes / functions", f"{report.classes} / {report.functions}")
     summary.add_row("TODO / FIXME markers", str(report.todo_markers))
     summary.add_row("Duplicate candidate groups", str(report.duplicate_groups))
+    summary.add_row("Python pattern findings", str(report.pattern_findings))
     summary.add_row("Files skipped", str(report.files_skipped))
     summary.add_row("Syntax errors", str(report.syntax_errors))
     summary.add_row("Findings", str(len(report.findings)))
@@ -393,6 +395,59 @@ def dependency_graph(
     console.print(
         "[green]Static analysis complete. Modules were not imported or executed.[/green]"
     )
+
+
+@app.command("review-patterns")
+def review_patterns(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Review conservative bug-prone patterns in Python source files."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = analyze_python_patterns(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Pattern analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(pattern_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Python pattern review")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Python files analyzed", str(report.files_analyzed))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Findings", str(len(report.findings)))
+    summary.add_row("Findings truncated", str(report.findings_truncated))
+    console.print(summary)
+
+    if report.findings:
+        details = Table(title="Review candidates (not automatic defect verdicts)")
+        details.add_column("Rule")
+        details.add_column("Severity")
+        details.add_column("Location")
+        details.add_column("Observation")
+        details.add_column("Recommendation")
+        for item in report.findings:
+            details.add_row(
+                item.rule_id,
+                item.severity,
+                f"{item.path}:{item.line}",
+                item.message,
+                item.recommendation,
+            )
+        console.print(details)
+    else:
+        console.print("[green]No configured Python patterns were found.[/green]")
+    console.print("[green]Static analysis complete. No modules were imported or executed.[/green]")
 
 
 if __name__ == "__main__":
