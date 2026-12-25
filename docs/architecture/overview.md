@@ -12,16 +12,11 @@ OMNORA is a local-first, modular engineering productivity toolkit. The Python pa
 - `core.events`: typed synchronous in-process event dispatch.
 - `core.diagnostics`: structured, read-only runtime checks.
 - `core.registry`: metadata-only module registration and API compatibility checks.
+- `intelligence.inspector`: explicit-path source inventory with strict size/count bounds, no execution, and no network access.
 
-## Seven foundation steps
+## Code inspection contract
 
-1. Establish package metadata, CLI entry point, CI, and contributor guidance.
-2. Add validated configuration with safe defaults.
-3. Add configurable logging with predictable output.
-4. Add versioned local SQLite persistence.
-5. Add a typed in-process event bus.
-6. Add explainable diagnostics and module API contracts.
-7. Integrate the foundation into the CLI and cover it with tests and documentation.
+The inspector is deliberately conservative: it analyzes only supported text-source extensions, skips symlinks and common generated/vendor folders, and has configurable internal safety limits. It reports aggregate counts only. It does not execute project code, install dependencies, alter files, or upload content. More advanced analysis should be introduced as separate, explainable checks with user-visible scope.
 
 ## Extension security boundary
 
@@ -32,7 +27,7 @@ The current registry stores metadata only. It does not import, execute, discover
 - Core commands work offline.
 - No telemetry or background network activity.
 - Project access is scoped to paths explicitly supplied by the user.
-- Diagnostics should avoid collecting secrets, file contents, or source code.
+- Diagnostics avoid collecting secrets, file contents, or source code.
 - Persistent storage is local and is created only through an explicit command.
 
 ## Evolution

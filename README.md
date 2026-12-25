@@ -42,6 +42,16 @@ Initialize the local SQLite store only when you want OMNORA to create it:
 omnora init
 ```
 
+## First code intelligence command
+
+Point OMNORA at a project directory you explicitly choose:
+
+```bash
+omnora inspect ./path/to/project
+```
+
+The first inspector reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits. It does not upload project contents.
+
 ## Current capabilities
 
 - Python package and command-line interface.
@@ -52,23 +62,16 @@ omnora init
 - Typed in-process event bus.
 - Structured, read-only runtime diagnostics.
 - Metadata-only module registry with API-version checks.
-- Automated tests for core configuration, storage, events, logging, and registry.
+- Explicit-path, bounded, read-only source-tree inspection.
+- Automated tests for core configuration, storage, events, logging, registry, and inspection.
 
 ## Development roadmap
 
-The first seven foundation steps are now represented in the repository:
-
-1. **Project foundation** — package metadata, CLI, CI, contribution and security guidance.
-2. **Configuration** — validated TOML settings and cross-platform user directories.
-3. **Logging** — predictable configurable logging without collecting project data.
-4. **Local storage** — versioned SQLite schema, initialized explicitly by the user.
-5. **Event system** — typed in-process events and subscription lifecycle.
-6. **Diagnostics and module contracts** — explainable local checks and a metadata-only registry. No third-party plugin code is loaded.
-7. **Integration and quality** — CLI commands, tests, and architecture documentation.
+The first seven foundation steps establish the core platform. The first Code Intelligence increment is now implemented as a conservative source-tree inventory.
 
 Next product phases:
 
-- **Code:** user-authorized project inspection and explainable code-quality signals.
+- **Code insights:** maintainability signals, complexity estimates, and actionable explanations.
 - **Debug:** local diagnostic workflows and error investigation.
 - **Build:** test and build result summaries.
 - **Flow:** repeatable developer workflow automation.
@@ -78,7 +81,7 @@ Next product phases:
 
 ## Privacy and safety boundaries
 
-The core CLI does not upload project files or diagnostic data. It does not scan repositories automatically. Future project analysis must operate only on paths explicitly supplied by the user. Network-enabled integrations must be opt-in, documented, and separable from offline functionality.
+The core CLI does not upload project files or diagnostic data. It does not scan repositories automatically. Project inspection runs only against a path explicitly supplied by the user. It reads supported text source files, skips symlinks and common generated/vendor directories, and applies bounded resource limits. Network-enabled integrations must be opt-in, documented, and separable from offline functionality.
 
 ## Contributing
 

@@ -36,3 +36,12 @@ def test_init_command_creates_local_database(tmp_path, monkeypatch) -> None:
     result = runner.invoke(app, ["init"])
     assert result.exit_code == 0
     assert (tmp_path / "data" / "omnora.sqlite3").exists()
+
+
+def test_inspect_command_reports_source_metrics(tmp_path) -> None:
+    (tmp_path / "sample.py").write_text("pass\n# TODO: example\n", encoding="utf-8")
+    result = runner.invoke(app, ["inspect", str(tmp_path)])
+    assert result.exit_code == 0
+    assert "Source files analyzed" in result.stdout
+    assert "TODO / FIXME markers" in result.stdout
+    assert "No files were changed or uploaded" in result.stdout
