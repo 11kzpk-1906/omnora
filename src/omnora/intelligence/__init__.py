@@ -12,6 +12,8 @@ from omnora.intelligence.duplicates import (
     DuplicateLocation,
     find_duplicate_python_code,
 )
+
+from omnora.intelligence.explain import LocalExplanation, OllamaExplainer
 from omnora.intelligence.health import (
     HealthFinding,
     ProjectHealthReport,
@@ -77,6 +79,8 @@ __all__ = [
     "TestResultReport",
     "CoverageReport",
     "LintDiagnostic",
+    "LocalExplanation",
+    "OllamaExplainer",
     "RuffLintReport",
     "WorkflowPlanReport",
     "WorkflowStep",
