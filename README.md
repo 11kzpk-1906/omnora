@@ -18,7 +18,7 @@ OMNORA is an open-source, local-first engineering productivity toolkit for indiv
 
 ## Getting started
 
-Requirements: Python 3.11 or newer.
+Requirements: Python 3.11 or newer. CI validates Python 3.11–3.14.
 
 ```bash
 git clone https://github.com/11kzpk-1906/omnora.git
