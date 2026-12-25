@@ -15,6 +15,7 @@ from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
+from omnora.intelligence.duplicates import find_duplicate_python_code
 
 app = typer.Typer(
     name="omnora",
@@ -136,6 +137,47 @@ def analyze_python(
                 finding.recommendation,
             )
         console.print(findings)
+    console.print("[green]Read-only analysis complete. No files were changed or uploaded.[/green]")
+
+
+@app.command("find-duplicates")
+def find_duplicates(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+) -> None:
+    """Find structurally similar Python function bodies in a chosen directory."""
+    try:
+        report = find_duplicate_python_code(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Duplicate analysis failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    summary = Table(title="OMNORA Python duplicate-code analysis")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Python files analyzed", str(report.files_analyzed))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Functions considered", str(report.functions_considered))
+    summary.add_row("Candidate groups", str(len(report.groups)))
+    console.print(summary)
+
+    if report.groups:
+        findings = Table(title="Structural similarity candidates")
+        findings.add_column("Group")
+        findings.add_column("AST nodes", justify="right")
+        findings.add_column("Locations")
+        for index, group in enumerate(report.groups, start=1):
+            locations = "\\n".join(
+                f"{item.path}:{item.line} ({item.function})" for item in group.locations
+            )
+            findings.add_row(f"{index} · {group.fingerprint}", str(group.node_count), locations)
+        console.print(findings)
+        console.print(
+            "[yellow]Candidates share normalized syntax structure; review them manually. "
+            "They are not proof of identical behavior.[/yellow]"
+        )
+    else:
+        console.print("[green]No structural duplicate candidates found.[/green]")
     console.print("[green]Read-only analysis complete. No files were changed or uploaded.[/green]")
 
 
