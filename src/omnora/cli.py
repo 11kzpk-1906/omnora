@@ -20,8 +20,6 @@ from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
-from omnora.intelligence.test_discovery import discover_python_tests
-from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 
 app = typer.Typer(
     name="omnora",
@@ -106,7 +104,9 @@ def inspect(
             extensions.add_row(extension, str(count))
         console.print(extensions)
 
-    console.print("[green]Read-only inspection complete. No files were changed or uploaded.[/green]")
+    console.print(
+        "[green]Read-only inspection complete. No files were changed or uploaded.[/green]"
+    )
 
 
 @app.command("analyze-python")
@@ -238,7 +238,9 @@ def health(
             )
         console.print(findings)
     else:
-        console.print("[green]No reportable signals found within the configured analysis limits.[/green]")
+        console.print(
+            "[green]No reportable signals found within the configured analysis limits.[/green]"
+        )
     console.print("[green]Read-only report complete. No files were changed or uploaded.[/green]")
 
 
