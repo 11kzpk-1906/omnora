@@ -26,6 +26,12 @@ from omnora.intelligence.maintainability import analyze_python_project
 from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
+from omnora.intelligence.tool_reports import (
+    coverage_report_to_dict,
+    parse_coverage_xml_report,
+    parse_ruff_json_report,
+    ruff_report_to_dict,
+)
 
 app = typer.Typer(
     name="omnora",
@@ -550,6 +556,86 @@ def history(
         console.print("[dim]Changes are raw metric differences, not a quality score.[/dim]")
     else:
         console.print("[dim]Save another snapshot to compare project trends.[/dim]")
+
+
+@app.command("lint-results")
+def lint_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local Ruff JSON report without running the linter."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = parse_ruff_json_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Lint report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(ruff_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA Ruff report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Diagnostics", str(report.diagnostics))
+    summary.add_row("Files affected", str(report.files_affected))
+    console.print(summary)
+
+    if report.findings:
+        details = Table(title="Lint diagnostics")
+        details.add_column("Rule")
+        details.add_column("Location")
+        details.add_column("Message")
+        for item in report.findings:
+            details.add_row(item.code, f"{item.path}:{item.line}:{item.column}", item.message)
+        console.print(details)
+    console.print("[green]Local lint report parsed. No linter was executed.[/green]")
+
+
+@app.command("coverage-results")
+def coverage_results(
+    path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Summarize a local coverage XML report without running tests."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    try:
+        report = parse_coverage_xml_report(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Coverage report parsing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(coverage_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA coverage report")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row(
+        "Line coverage",
+        f"{report.lines_covered}/{report.lines_valid} ({report.line_percent:.2f}%)",
+    )
+    branch_percent = (
+        f"{report.branch_percent:.2f}%"
+        if report.branch_percent is not None
+        else "not reported"
+    )
+    summary.add_row(
+        "Branch coverage",
+        f"{report.branches_covered}/{report.branches_valid} ({branch_percent})",
+    )
+    console.print(summary)
+    console.print("[green]Local coverage report parsed. No tests were executed.[/green]")
 
 
 if __name__ == "__main__":
