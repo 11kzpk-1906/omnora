@@ -21,7 +21,7 @@ def test_finds_structurally_similar_functions_across_files(tmp_path: Path) -> No
         "def compute_amount(products):\n"
         "    amount = 5\n"
         "    for product in products:\n"
-        "        amount += product.cost\n"
+        "        amount += product.value\n"
         "    if amount > 200:\n"
         "        amount = amount * 0.8\n"
         "    return amount\n"
