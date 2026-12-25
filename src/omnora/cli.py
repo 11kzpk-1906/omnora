@@ -13,9 +13,9 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
+from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
-from omnora.intelligence.duplicates import find_duplicate_python_code
 
 app = typer.Typer(
     name="omnora",
