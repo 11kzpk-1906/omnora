@@ -13,10 +13,21 @@ from omnora.intelligence.health import (
     project_health_to_dict,
 )
 from omnora.intelligence.inspector import InspectionReport, inspect_project
-from omnora.intelligence.test_discovery import TestDiscoveryReport, TestFile, discover_python_tests\nfrom omnora.intelligence.test_results import (\n    TestResultReport,\n    parse_junit_report,\n    result_report_to_dict,\n    result_report_to_json,\n)\nfrom omnora.intelligence.maintainability import (
+from omnora.intelligence.maintainability import (
     MaintainabilityFinding,
     PythonAnalysisReport,
     analyze_python_project,
+)
+from omnora.intelligence.test_discovery import (
+    TestDiscoveryReport,
+    TestFile,
+    discover_python_tests,
+)
+from omnora.intelligence.test_results import (
+    TestResultReport,
+    parse_junit_report,
+    result_report_to_dict,
+    result_report_to_json,
 )
 
 __all__ = [
@@ -27,10 +38,17 @@ __all__ = [
     "InspectionReport",
     "MaintainabilityFinding",
     "ProjectHealthReport",
-    "PythonAnalysisReport",\n    "TestDiscoveryReport",\n    "TestFile",\n    "TestResultReport",
+    "PythonAnalysisReport",
+    "TestDiscoveryReport",
+    "TestFile",
+    "TestResultReport",
     "analyze_python_project",
     "build_project_health_report",
+    "discover_python_tests",
     "find_duplicate_python_code",
     "inspect_project",
-    "project_health_to_dict",\n    "discover_python_tests",\n    "parse_junit_report",\n    "result_report_to_dict",\n    "result_report_to_json",
+    "parse_junit_report",
+    "project_health_to_dict",
+    "result_report_to_dict",
+    "result_report_to_json",
 ]
