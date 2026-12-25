@@ -6,6 +6,7 @@ from pathlib import Path
 from omnora.intelligence.health import (
     build_project_health_report,
     project_health_to_dict,
+    project_health_to_sarif,
 )
 
 
@@ -70,3 +71,18 @@ def test_health_includes_python_pattern_findings(tmp_path: Path) -> None:
 
     assert report.pattern_findings == 1
     assert any(item.category == "python-patterns" for item in report.findings)
+
+
+def test_sarif_export_preserves_rule_and_location(tmp_path: Path) -> None:
+    (tmp_path / "service.py").write_text(
+        "def collect(items=[]):\n    return items\n", encoding="utf-8"
+    )
+
+    report = build_project_health_report(tmp_path)
+    sarif = project_health_to_sarif(report)
+
+    assert sarif["version"] == "2.1.0"
+    run = sarif["runs"][0]
+    result = run["results"][0]
+    assert result["ruleId"] == "OMNORA/python-patterns"
+    assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 1
