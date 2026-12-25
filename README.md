@@ -25,7 +25,7 @@ cd omnora
 python -m venv .venv
 
 # Windows PowerShell
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 
 # macOS / Linux
 source .venv/bin/activate
@@ -42,35 +42,40 @@ Initialize the local SQLite store only when you want OMNORA to create it:
 omnora init
 ```
 
-## First code intelligence command
-
-Point OMNORA at a project directory you explicitly choose:
+## Source inventory
 
 ```bash
 omnora inspect ./path/to/project
 ```
 
-The first inspector reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits. It does not upload project contents.
+Reports source-file counts, line counts, blank lines, TODO/FIXME markers, and file counts by extension. It is read-only, does not execute source code, excludes common generated/vendor folders and symlinks, and applies file-count and file-size limits.
 
 ## Python maintainability analysis
-
-Analyze Python files in a directory you explicitly choose:
 
 ```bash
 omnora analyze-python ./path/to/project
 ```
 
-This read-only, bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. It skips common generated/vendor directories, symlinks, oversized files, and files with syntax errors. Complexity is a lightweight branch-count estimate, not a formal quality score; findings are prompts for review, not proof of defects. Source files are never executed, changed, or uploaded.
+This bounded AST analysis reports class/function counts and explainable signals for long functions, branch-heavy functions, and functions with many parameters. Complexity is a lightweight branch-count estimate, not a formal quality score. Findings are prompts for review, not proof of defects.
 
 ## Python duplicate-code candidates
-
-Find Python functions with matching normalized AST structure:
 
 ```bash
 omnora find-duplicates ./path/to/project
 ```
 
-The detector compares function-body structure while normalizing local variable names and literal values. It ignores small bodies, skips syntax-error files and common generated/vendor directories, and applies file-count, file-size, and result-group limits. Results are similarity candidates for manual review, not proof that functions are behaviorally identical. Analysis is local, read-only, and never executes or uploads source files.
+The detector compares function-body structure while normalizing local variable names and literal values. Results are similarity candidates for manual review, not proof that functions are behaviorally identical.
+
+## Combined project health report
+
+```bash
+omnora health ./path/to/project
+omnora health ./path/to/project --format json
+```
+
+Combines source inventory, Python structure, maintainability signals, duplicate candidates, TODO/FIXME markers, and analysis-coverage warnings into one prioritized report. JSON output is suitable for local scripts and future integrations. OMNORA intentionally avoids a misleading single-number quality score: each finding includes its category, evidence, and a suggested next step.
+
+All analysis commands require an explicitly supplied project path. They are local and read-only: source files are not executed, modified, or uploaded.
 
 ## Current capabilities
 
@@ -78,30 +83,39 @@ The detector compares function-body structure while normalizing local variable n
 - Cross-platform per-user config/data directory resolution.
 - Validated TOML configuration with safe defaults.
 - Configurable console logging.
-- Local SQLite storage with an explicit initialization command and schema version.
+- Local SQLite storage with explicit initialization and schema versioning.
 - Typed in-process event bus.
 - Structured, read-only runtime diagnostics.
 - Metadata-only module registry with API-version checks.
-- Explicit-path, bounded, read-only source-tree inspection.
-- Automated tests for core configuration, storage, events, logging, registry, and inspection.
+- Bounded, read-only source-tree inventory across common language extensions.
+- Python AST maintainability signals.
+- Python structural duplicate-code candidates.
+- Combined, deterministic text/JSON project health reports.
+- Automated tests for the core platform and intelligence modules.
 
-## Development roadmap
+## Python-first roadmap
 
-The first seven foundation steps establish the core platform. The first Code Intelligence increment is now implemented as a conservative source-tree inventory.
+The Python foundation and local intelligence layer are being completed before introducing performance-critical Rust components. Planned Python milestones include:
 
-Next product phases:
+- Project health and explainable engineering reports.
+- Test discovery and test-result ingestion (without executing tests by default).
+- Import/dependency graph analysis with cycle and coupling signals.
+- Build/test/lint result parsing from user-provided local output.
+- Local workflow automation with explicit previews and confirmation.
+- Optional local AI explanations, disabled unless explicitly configured.
+- More robust JSON/SARIF export and report baselines.
 
-- **Code insights:** maintainability signals, complexity estimates, and actionable explanations.
-- **Debug:** local diagnostic workflows and error investigation.
-- **Build:** test and build result summaries.
-- **Flow:** repeatable developer workflow automation.
-- **Intelligence:** optional local AI and explicitly configured external providers.
-- **Integrations:** opt-in Git provider connections with clear permission boundaries.
-- **Interfaces:** desktop workspace first, with an optional self-hosted web interface later.
+After the Python APIs, tests, resource limits, and documentation are stable, Rust can be introduced behind narrow, optional interfaces for measured performance bottlenecks. The Python implementation remains the portable reference behavior.
 
-## Privacy and safety boundaries
+## Privacy and resource boundaries
 
-The core CLI does not upload project files or diagnostic data. It does not scan repositories automatically. Project inspection runs only against a path explicitly supplied by the user. It reads supported text source files, skips symlinks and common generated/vendor directories, and applies bounded resource limits. Network-enabled integrations must be opt-in, documented, and separable from offline functionality.
+- No mandatory account, telemetry, cloud service, or network connection.
+- No automatic repository scanning.
+- Explicit project path required for analysis.
+- Symlinks and common generated/vendor directories are skipped.
+- File-count and per-file size limits keep scans bounded.
+- No source execution, modification, or upload.
+- Any future integrations or automation must be opt-in and permission-scoped.
 
 ## Contributing
 
