@@ -14,7 +14,6 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
-from omnora.core.telemetry import init_sentry
 from omnora.intelligence.dependencies import analyze_python_imports
 from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.explain import OllamaExplainer
@@ -47,10 +46,9 @@ console = Console()
 
 @app.callback()
 def setup() -> None:
-    """Initialize CLI defaults and optional, explicitly configured monitoring."""
+    """Initialize CLI defaults without creating files or contacting a network."""
     config = load_config()
     configure_logging(config.log_level)
-    init_sentry()
 
 
 @app.command()
@@ -88,6 +86,86 @@ def init() -> None:
     database = Database(config.database_path)
     database.initialize()
     console.print(f"[green]Initialized local database:[/green] {database.path}")
+
+
+@app.command("register-project")
+def register_project(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    name: str | None = typer.Option(None, "--name", help="Optional display name for the project."),
+) -> None:
+    """Register an existing project directory in OMNORA's local database."""
+    database = Database(load_config().database_path)
+    if database.schema_version() < 3:
+        console.print(
+
+                "[yellow]Run 'omnora init' to initialize or upgrade "
+                "project registration first.[/yellow]"
+
+        )
+        raise typer.Exit(code=1)
+    try:
+        project = database.register_project(path, name=name)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Project registration failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(
+        f"[green]Registered project #{project.project_id}:[/green] "
+        f"{project.name} · {project.project_path}"
+    )
+
+
+@app.command("list-projects")
+def list_projects() -> None:
+    """List projects registered in OMNORA's local database."""
+    database = Database(load_config().database_path)
+    if database.schema_version() < 3:
+        console.print(
+
+                "[yellow]Run 'omnora init' to initialize or upgrade "
+                "project registration first.[/yellow]"
+
+        )
+        raise typer.Exit(code=1)
+    try:
+        projects = database.list_registered_projects()
+    except (OSError, RuntimeError) as exc:
+        console.print(f"[red]Project listing failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    if not projects:
+        console.print("[yellow]No projects registered yet.[/yellow]")
+        return
+    table = Table(title="OMNORA registered projects")
+    table.add_column("ID", justify="right")
+    table.add_column("Name")
+    table.add_column("Path")
+    for project in projects:
+        table.add_row(str(project.project_id), project.name, project.project_path)
+    console.print(table)
+
+
+@app.command("unregister-project")
+def unregister_project(
+    project_id: int = typer.Argument(..., min=1),
+) -> None:
+    """Remove a project's registration metadata without deleting its files."""
+    database = Database(load_config().database_path)
+    if database.schema_version() < 3:
+        console.print(
+
+                "[yellow]Run 'omnora init' to initialize or upgrade "
+                "project registration first.[/yellow]"
+
+        )
+        raise typer.Exit(code=1)
+    try:
+        removed = database.remove_registered_project(project_id)
+    except (OSError, ValueError, RuntimeError) as exc:
+        console.print(f"[red]Project unregistration failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    if removed:
+        console.print(f"[green]Removed registration for project #{project_id}.[/green]")
+    else:
+        console.print(f"[yellow]No registered project found with ID #{project_id}.[/yellow]")
 
 
 @app.command()

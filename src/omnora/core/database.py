@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +22,16 @@ class ProjectSnapshot:
     project_path: str
     created_at: str
     report_json: str
+
+
+@dataclass(frozen=True, slots=True)
+class RegisteredProject:
+    """Metadata for a project registered in the local OMNORA installation."""
+
+    project_id: int
+    name: str
+    project_path: str
+    created_at: str
 
 
 class Database:
@@ -101,6 +112,26 @@ class Database:
                 )
                 current_version = 2
 
+            if current_version < 3:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS registered_projects (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL,
+                        project_path TEXT NOT NULL,
+                        path_key TEXT NOT NULL UNIQUE,
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_registered_projects_name
+                    ON registered_projects(name COLLATE NOCASE, id)
+                    """
+                )
+                current_version = 3
+
             connection.execute(
                 """
                 INSERT INTO omnora_metadata (key, value)
@@ -119,6 +150,91 @@ class Database:
                 "SELECT value FROM omnora_metadata WHERE key = 'schema_version'"
             ).fetchone()
         return int(row["value"]) if row else 0
+
+    def _require_schema(self, version: int, feature: str) -> None:
+        if self.schema_version() < version:
+            raise RuntimeError(
+                f"{feature} is not initialized; run 'omnora init' first."
+            )
+
+    def register_project(
+        self,
+        project_path: Path | str,
+        *,
+        name: str | None = None,
+    ) -> RegisteredProject:
+        """Register an existing directory without reading or changing its contents."""
+        self._require_schema(3, "Project registration")
+        supplied_path = Path(project_path).expanduser()
+        try:
+            if not supplied_path.is_dir():
+                raise ValueError("Project path must be an existing directory.")
+            normalized_path = str(supplied_path.resolve(strict=True))
+        except (OSError, RuntimeError) as exc:
+            raise ValueError("Project path must be an existing directory.") from exc
+
+        selected_name = supplied_path.name if name is None else name
+        if not isinstance(selected_name, str) or not selected_name.strip():
+            raise ValueError("Project name must be a non-empty string.")
+        selected_name = selected_name.strip()
+        path_key = os.path.normcase(normalized_path)
+        created_at = datetime.now(UTC).isoformat()
+
+        try:
+            with self._connection() as connection:
+                cursor = connection.execute(
+                    """
+                    INSERT INTO registered_projects
+                        (name, project_path, path_key, created_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (selected_name, normalized_path, path_key, created_at),
+                )
+                project_id = cursor.lastrowid
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("Project is already registered.") from exc
+
+        if project_id is None:
+            raise RuntimeError("SQLite did not return a project identifier.")
+        return RegisteredProject(
+            project_id=int(project_id),
+            name=selected_name,
+            project_path=normalized_path,
+            created_at=created_at,
+        )
+
+    def list_registered_projects(self) -> tuple[RegisteredProject, ...]:
+        """Return registered projects in stable, case-insensitive name order."""
+        self._require_schema(3, "Project registration")
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, name, project_path, created_at
+                FROM registered_projects
+                ORDER BY name COLLATE NOCASE, id
+                """
+            ).fetchall()
+        return tuple(
+            RegisteredProject(
+                project_id=int(row["id"]),
+                name=str(row["name"]),
+                project_path=str(row["project_path"]),
+                created_at=str(row["created_at"]),
+            )
+            for row in rows
+        )
+
+    def remove_registered_project(self, project_id: int) -> bool:
+        """Remove registration metadata only; never delete project files."""
+        self._require_schema(3, "Project registration")
+        if isinstance(project_id, bool) or project_id < 1:
+            raise ValueError("Project ID must be a positive integer.")
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "DELETE FROM registered_projects WHERE id = ?",
+                (project_id,),
+            )
+        return cursor.rowcount > 0
 
     def save_project_snapshot(
         self,

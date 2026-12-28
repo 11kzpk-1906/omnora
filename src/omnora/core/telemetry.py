@@ -15,12 +15,15 @@ def _sample_rate(name: str, default: float = 0.0) -> float:
     raw_value = os.environ.get(name)
     if raw_value is None:
         return default
+
     try:
         value = float(raw_value)
     except ValueError as exc:
         raise ValueError(f"{name} must be a number between 0.0 and 1.0.") from exc
+
     if not 0.0 <= value <= 1.0:
         raise ValueError(f"{name} must be a number between 0.0 and 1.0.")
+
     return value
 
 
@@ -30,6 +33,7 @@ def init_sentry() -> bool:
     Returns True when monitoring is initialized and False when it is disabled.
     """
     dsn = os.environ.get("SENTRY_DSN", "").strip()
+
     if not dsn:
         return False
 
@@ -37,11 +41,12 @@ def init_sentry() -> bool:
         sdk = import_module("sentry_sdk")
     except ImportError as exc:
         raise RuntimeError(
-            "Sentry is configured but the SDK is missing. Install OMNORA with "
-            "'python -m pip install -e ".[monitoring]"'."
+            "Sentry is configured but the SDK is missing. "
+            'Install it with: python -m pip install -e ".[monitoring]"'
         ) from exc
 
-    sentry_init = cast(Callable[..., None], getattr(sdk, "init"))
+    sentry_init = cast(Callable[..., None], sdk.init)
+
     sentry_init(
         dsn=dsn,
         release=f"omnora@{__version__}",
@@ -52,4 +57,5 @@ def init_sentry() -> bool:
             "OMNORA_SENTRY_PROFILE_SESSION_SAMPLE_RATE"
         ),
     )
+
     return True
