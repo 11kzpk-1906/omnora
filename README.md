@@ -235,3 +235,27 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Report security con
 ## License
 
 OMNORA is licensed under the [Apache License 2.0](LICENSE).
+
+
+## Optional Sentry monitoring
+
+OMNORA remains local-first and sends no telemetry by default. To opt in to error
+reporting and performance monitoring, install the optional integration:
+
+```bash
+python -m pip install -e ".[monitoring]"
+```
+
+Set `SENTRY_DSN` in the environment before starting OMNORA. The DSN is read
+from the environment and is not stored in the repository or OMNORA's config
+file. Without `SENTRY_DSN`, the Sentry SDK is not imported and no network
+requests are made.
+
+Optional sampling controls accept values from `0.0` to `1.0`:
+
+- `OMNORA_SENTRY_TRACES_SAMPLE_RATE` (default: `0.0`)
+- `OMNORA_SENTRY_PROFILE_SESSION_SAMPLE_RATE` (default: `0.0`)
+- `OMNORA_ENVIRONMENT` (default: `development`)
+
+Personal data collection is disabled by default. Choose sampling rates
+deliberately; higher rates send more performance data.
