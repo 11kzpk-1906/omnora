@@ -88,9 +88,9 @@ def test_local_explainer_records_metadata_only_sentry_span(
             captured[key] = value
 
     @contextmanager
-    def fake_start_span(*, op: str, description: str) -> Iterator[FakeSpan]:
+    def fake_start_span(*, op: str, name: str) -> Iterator[FakeSpan]:
         captured["op"] = op
-        captured["description"] = description
+        captured["name"] = name
         yield FakeSpan()
 
     monkeypatch.setattr(
@@ -102,7 +102,7 @@ def test_local_explainer_records_metadata_only_sentry_span(
 
     assert captured == {
         "op": "gen_ai.chat",
-        "description": "chat local-model",
+        "name": "chat local-model",
         "gen_ai.operation.name": "chat",
         "gen_ai.provider.name": "ollama",
         "gen_ai.request.model": "local-model",
