@@ -14,6 +14,7 @@ from omnora.core.config import get_config_dir, load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
 from omnora.core.logging import configure_logging
+from omnora.core.telemetry import init_sentry
 from omnora.intelligence.dependencies import analyze_python_imports
 from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.explain import OllamaExplainer
@@ -46,9 +47,10 @@ console = Console()
 
 @app.callback()
 def setup() -> None:
-    """Initialize CLI defaults without creating files or contacting a network."""
+    """Initialize CLI defaults and optional, explicitly configured monitoring."""
     config = load_config()
     configure_logging(config.log_level)
+    init_sentry()
 
 
 @app.command()
