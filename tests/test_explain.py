@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Iterator
 
 import pytest
 
@@ -64,6 +66,51 @@ def test_local_explainer_sends_only_aggregate_metrics(
     assert "service.py" not in prompt
     assert "def collect" not in prompt
     assert opener.timeout == 30
+
+
+def test_local_explainer_records_metadata_only_sentry_span(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    report = build_project_health_report(tmp_path)
+    opener = FakeOpener(
+        FakeResponse(
+            b'{"model":"local-model","response":"Done.","prompt_eval_count":12,'
+            b'"eval_count":7}'
+        )
+    )
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *args: opener)
+    captured: dict[str, Any] = {}
+
+    class FakeSpan:
+        def set_data(self, key: str, value: Any) -> None:
+            captured[key] = value
+
+    @contextmanager
+    def fake_start_span(*, op: str, description: str) -> Iterator[FakeSpan]:
+        captured["op"] = op
+        captured["description"] = description
+        yield FakeSpan()
+
+    monkeypatch.setattr(
+        "omnora.intelligence.explain.import_module",
+        lambda name: SimpleNamespace(start_span=fake_start_span),
+    )
+
+    OllamaExplainer("local-model").explain(report)
+
+    assert captured == {
+        "op": "gen_ai.chat",
+        "description": "chat local-model",
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "ollama",
+        "gen_ai.request.model": "local-model",
+        "gen_ai.response.model": "local-model",
+        "gen_ai.usage.input_tokens": 12,
+        "gen_ai.usage.output_tokens": 7,
+    }
+    assert "gen_ai.input.messages" not in captured
+    assert "gen_ai.output.messages" not in captured
 
 
 def test_rejects_non_loopback_and_invalid_urls() -> None:

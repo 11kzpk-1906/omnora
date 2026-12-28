@@ -85,3 +85,41 @@ def test_database_refuses_newer_schema(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="refusing to downgrade"):
         Database(database_path).initialize()
+
+
+
+def test_sentry_is_disabled_without_explicit_dsn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from omnora.core.telemetry import init_sentry
+
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+
+    assert init_sentry() is False
+
+
+def test_sentry_keeps_ai_content_out_of_telemetry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from omnora.core.telemetry import init_sentry
+
+    captured: dict[str, object] = {}
+
+    def fake_init(**kwargs: object) -> None:
+        captured.update(kwargs)
+
+    monkeypatch.setenv("SENTRY_DSN", "https://public@example.ingest.sentry.io/1")
+    monkeypatch.setenv("OMNORA_SENTRY_TRACES_SAMPLE_RATE", "1.0")
+    monkeypatch.setattr(
+        "omnora.core.telemetry.import_module",
+        lambda name: SimpleNamespace(init=fake_init),
+    )
+
+    assert init_sentry() is True
+    assert captured["traces_sample_rate"] == 1.0
+    assert captured["send_default_pii"] is False
+    assert captured["data_collection"] == {
+        "gen_ai": {"inputs": False, "outputs": False}
+    }

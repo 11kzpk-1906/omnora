@@ -1,4 +1,4 @@
-"""Opt-in Sentry error and performance monitoring."""
+"""Opt-in Sentry error, performance, and AI-call monitoring."""
 
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ def _sample_rate(name: str, default: float = 0.0) -> float:
 def init_sentry() -> bool:
     """Initialize Sentry only when the user explicitly supplies a DSN.
 
+    AI prompt and response content remain excluded from telemetry. AI span
+    metadata is available when tracing is explicitly enabled.
+
     Returns True when monitoring is initialized and False when it is disabled.
     """
     dsn = os.environ.get("SENTRY_DSN", "").strip()
@@ -52,6 +55,7 @@ def init_sentry() -> bool:
         release=f"omnora@{__version__}",
         environment=os.environ.get("OMNORA_ENVIRONMENT", "development"),
         send_default_pii=False,
+        data_collection={"gen_ai": {"inputs": False, "outputs": False}},
         traces_sample_rate=_sample_rate("OMNORA_SENTRY_TRACES_SAMPLE_RATE"),
         profile_session_sample_rate=_sample_rate(
             "OMNORA_SENTRY_PROFILE_SESSION_SAMPLE_RATE"
