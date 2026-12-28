@@ -176,12 +176,28 @@ omnora history ./path/to/project --limit 30
 Snapshots are stored locally in SQLite and include the report JSON. OMNORA does not upload project data. History compares raw metric changes between snapshots; it does not present them as an automatic quality score.
 
 
+## Registered local projects
+
+Register project directories in OMNORA's local SQLite database:
+
+```bash
+omnora init
+omnora register-project ./path/to/project
+omnora register-project ./another/project --name "Display name"
+omnora list-projects
+omnora unregister-project 1
+```
+
+Registration stores only a display name, canonical directory path, and creation timestamp. It does not scan, import, execute, modify, or upload project files. Unregistering removes only OMNORA's registration metadata; the project directory and its contents remain untouched. Duplicate canonical paths are rejected.
+
+```
+
 ## Current capabilities
 
 - Python package and CLI.
 - Cross-platform configuration and data paths.
 - Validated TOML configuration and configurable logging.
-- Local SQLite storage with explicit initialization, schema migration, and project-health snapshot history.
+- Local SQLite storage with explicit initialization, schema migration, project registration, and project-health snapshot history.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.
