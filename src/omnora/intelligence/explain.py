@@ -135,7 +135,7 @@ class OllamaExplainer:
             sdk = import_module("sentry_sdk")
             span_context = sdk.start_span(
                 op="gen_ai.chat",
-                description=f"chat {self.model}",
+                name=f"chat {self.model}",
             )
         except ImportError:
             span_context = nullcontext()
