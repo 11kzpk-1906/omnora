@@ -7,10 +7,12 @@ import json
 import urllib.error
 import urllib.request
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.message import Message
-from typing import IO
+from importlib import import_module
+from typing import Any, IO
 from urllib.parse import urlsplit
 
 from omnora.intelligence.health import ProjectHealthReport
@@ -128,23 +130,49 @@ class OllamaExplainer:
             method="POST",
         )
         opener = urllib.request.build_opener(_NoRedirect())
+
         try:
-            with opener.open(request, timeout=self.timeout_seconds) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-        except (OSError, urllib.error.URLError, urllib.error.HTTPError) as exc:
-            raise RuntimeError(
-                "Could not reach the local Ollama service. Check that it is running "
-                "on the configured loopback address."
-            ) from exc
-        if len(raw) > MAX_RESPONSE_BYTES:
-            raise RuntimeError("Local model response exceeded the response size limit.")
-        try:
-            payload = json.loads(raw)
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise RuntimeError("Local model returned an invalid JSON response.") from exc
-        explanation = payload.get("response") if isinstance(payload, dict) else None
-        if not isinstance(explanation, str) or not explanation.strip():
-            raise RuntimeError("Local model response did not contain explanation text.")
+            sdk = import_module("sentry_sdk")
+            span_context = sdk.start_span(
+                op="gen_ai.chat",
+                description=f"chat {self.model}",
+            )
+        except ImportError:
+            span_context = nullcontext()
+
+        with span_context as span:
+            try:
+                with opener.open(request, timeout=self.timeout_seconds) as response:
+                    raw = response.read(MAX_RESPONSE_BYTES + 1)
+            except (OSError, urllib.error.URLError, urllib.error.HTTPError) as exc:
+                raise RuntimeError(
+                    "Could not reach the local Ollama service. Check that it is running "
+                    "on the configured loopback address."
+                ) from exc
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise RuntimeError("Local model response exceeded the response size limit.")
+            try:
+                payload = json.loads(raw)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError("Local model returned an invalid JSON response.") from exc
+            explanation = payload.get("response") if isinstance(payload, dict) else None
+            if not isinstance(explanation, str) or not explanation.strip():
+                raise RuntimeError("Local model response did not contain explanation text.")
+
+            if span is not None:
+                span.set_data("gen_ai.operation.name", "chat")
+                span.set_data("gen_ai.provider.name", "ollama")
+                span.set_data("gen_ai.request.model", self.model)
+                if isinstance(payload, dict):
+                    response_model = payload.get("model")
+                    if isinstance(response_model, str):
+                        span.set_data("gen_ai.response.model", response_model)
+                    prompt_tokens = payload.get("prompt_eval_count")
+                    if isinstance(prompt_tokens, int):
+                        span.set_data("gen_ai.usage.input_tokens", prompt_tokens)
+                    completion_tokens = payload.get("eval_count")
+                    if isinstance(completion_tokens, int):
+                        span.set_data("gen_ai.usage.output_tokens", completion_tokens)
 
         return LocalExplanation(
             provider="ollama-local",
