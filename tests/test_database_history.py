@@ -41,6 +41,12 @@ def test_upgrades_existing_schema_v1_to_v3(tmp_path: Path) -> None:
             "AND name = 'project_snapshots'"
         ).fetchone()
     assert table is not None
+    with closing(database.connect()) as connection:
+        registered_table = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'registered_projects'"
+        ).fetchone()
+    assert registered_table is not None
 
 
 def test_saves_and_lists_project_snapshots(tmp_path: Path) -> None:

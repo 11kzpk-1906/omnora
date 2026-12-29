@@ -97,10 +97,7 @@ def register_project(
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
         console.print(
-
-                "[yellow]Run 'omnora init' to initialize or upgrade "
-                "project registration first.[/yellow]"
-
+            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
         )
         raise typer.Exit(code=1)
     try:
@@ -120,10 +117,7 @@ def list_projects() -> None:
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
         console.print(
-
-                "[yellow]Run 'omnora init' to initialize or upgrade "
-                "project registration first.[/yellow]"
-
+            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
         )
         raise typer.Exit(code=1)
     try:
@@ -151,10 +145,7 @@ def unregister_project(
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
         console.print(
-
-                "[yellow]Run 'omnora init' to initialize or upgrade "
-                "project registration first.[/yellow]"
-
+            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
         )
         raise typer.Exit(code=1)
     try:

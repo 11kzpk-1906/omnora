@@ -45,3 +45,37 @@ def test_inspect_command_reports_source_metrics(tmp_path) -> None:
     assert "Source files analyzed" in result.stdout
     assert "TODO / FIXME markers" in result.stdout
     assert "No files were changed or uploaded" in result.stdout
+
+
+def test_project_registry_cli_commands(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+
+    initialized = runner.invoke(app, ["init"])
+    assert initialized.exit_code == 0
+
+    project = tmp_path / "sample-project"
+    project.mkdir()
+
+    registered = runner.invoke(
+        app,
+        ["register-project", str(project), "--name", "Sample"],
+    )
+    assert registered.exit_code == 0
+    assert "Registered project #1" in registered.stdout
+
+    listed = runner.invoke(app, ["list-projects"])
+    assert listed.exit_code == 0
+    assert "Sample" in listed.stdout
+    assert str(project.resolve()) in listed.stdout
+
+    removed = runner.invoke(app, ["unregister-project", "1"])
+    assert removed.exit_code == 0
+    assert "Removed registration" in removed.stdout
+    assert project.exists()
+
+    listed_again = runner.invoke(app, ["list-projects"])
+    assert listed_again.exit_code == 0
+    assert "No projects registered" in listed_again.stdout
