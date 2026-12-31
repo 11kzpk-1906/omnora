@@ -4,6 +4,7 @@
 //! reference implementation and handles all non-ASCII source text.
 
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 fn count_ascii_matches(haystack: &[u8], needle: &[u8]) -> usize {
     let mut count = 0;
@@ -27,14 +28,15 @@ fn count_ascii_matches(haystack: &[u8], needle: &[u8]) -> usize {
 /// Returns None for non-ASCII input so the Python implementation can retain
 /// Python's exact Unicode uppercasing semantics.
 #[pyfunction]
-fn count_ascii_markers(content: &[u8]) -> Option<(usize, usize)> {
-    if !content.is_ascii() {
+fn count_ascii_markers(content: &Bound<'_, PyBytes>) -> Option<(usize, usize)> {
+    let bytes = content.as_bytes();
+    if !bytes.is_ascii() {
         return None;
     }
 
     Some((
-        count_ascii_matches(content, b"TODO"),
-        count_ascii_matches(content, b"FIXME"),
+        count_ascii_matches(bytes, b"TODO"),
+        count_ascii_matches(bytes, b"FIXME"),
     ))
 }
 
