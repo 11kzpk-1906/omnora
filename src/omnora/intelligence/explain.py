@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.message import Message
 from importlib import import_module
-from typing import Any, IO
+from typing import IO
 from urllib.parse import urlsplit
 
 from omnora.intelligence.health import ProjectHealthReport

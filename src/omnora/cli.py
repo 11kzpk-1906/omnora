@@ -43,6 +43,10 @@ app = typer.Typer(
 )
 console = Console()
 
+_INIT_FIRST_MESSAGE = (
+    "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
+)
+
 
 @app.callback()
 def setup() -> None:
@@ -96,9 +100,7 @@ def register_project(
     """Register an existing project directory in OMNORA's local database."""
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
-        console.print(
-            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
-        )
+        console.print(_INIT_FIRST_MESSAGE)
         raise typer.Exit(code=1)
     try:
         project = database.register_project(path, name=name)
@@ -116,9 +118,7 @@ def list_projects() -> None:
     """List projects registered in OMNORA's local database."""
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
-        console.print(
-            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
-        )
+        console.print(_INIT_FIRST_MESSAGE)
         raise typer.Exit(code=1)
     try:
         projects = database.list_registered_projects()
@@ -144,9 +144,7 @@ def unregister_project(
     """Remove a project's registration metadata without deleting its files."""
     database = Database(load_config().database_path)
     if database.schema_version() < 3:
-        console.print(
-            "[yellow]Run 'omnora init' to initialize or upgrade project registration first.[/yellow]"
-        )
+        console.print(_INIT_FIRST_MESSAGE)
         raise typer.Exit(code=1)
     try:
         removed = database.remove_registered_project(project_id)

@@ -1322,6 +1322,13 @@ database = [
     { name = "alembic" },
     { name = "sqlalchemy" },
 ]
+dev = [
+    { name = "build" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+]
 intelligence = [
     { name = "tree-sitter" },
 ]
@@ -1348,17 +1355,22 @@ dev = [
 requires-dist = [
     { name = "aiosqlite", marker = "extra == 'database'", specifier = ">=0.22.1" },
     { name = "alembic", marker = "extra == 'database'", specifier = ">=1.20.1" },
+    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.169.1" },
     { name = "httpx", marker = "extra == 'api'", specifier = ">=0.29.0" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11" },
     { name = "pydantic", marker = "extra == 'api'", specifier = ">=2.14.4" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "rich", specifier = ">=13.7,<15.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "sentry-sdk", marker = "extra == 'monitoring'", specifier = ">=2.68.0,<3.0" },
     { name = "sqlalchemy", marker = "extra == 'database'", specifier = ">=2.1.10" },
     { name = "tree-sitter", marker = "extra == 'intelligence'", specifier = ">=0.27.0" },
     { name = "typer", specifier = ">=0.12,<1.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'api'", specifier = ">=0.58.0" },
 ]
-provides-extras = ["api", "intelligence", "database", "monitoring"]
+provides-extras = ["dev", "api", "intelligence", "database", "monitoring"]
 
 [package.metadata.requires-dev]
 dev = [
