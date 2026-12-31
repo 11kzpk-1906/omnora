@@ -94,7 +94,7 @@ def inspect_project(
             files_analyzed += 1
             lines_total += len(lines)
             blank_lines += sum(1 for line in lines if not line.strip())
-            todo_count, fixme_count = count_markers(content)
+            todo_count, fixme_count = count_markers(content, raw_bytes=raw_content)
             todo_markers += todo_count + fixme_count
             extension_counts[candidate.suffix.lower()] += 1
 
