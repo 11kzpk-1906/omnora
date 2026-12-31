@@ -13,10 +13,6 @@ jobs:
   build:
     name: Desktop lint and build (main)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: desktop
-
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -34,9 +30,12 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+        working-directory: desktop
 
       - name: Lint
         run: pnpm lint
+        working-directory: desktop
 
       - name: Build
         run: pnpm build
+        working-directory: desktop
