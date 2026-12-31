@@ -17,7 +17,6 @@ from omnora.intelligence._bounded_files import (
     read_bounded_bytes,
 )
 
-
 PatternSeverity = Literal["review", "warning", "info"]
 
 
