@@ -19,7 +19,14 @@ export interface DashboardResponse {
 
 declare global {
   interface Window {
-    __TAURI__?: { core?: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } }
+    __TAURI__?: {
+      core?: {
+        invoke<T>(
+          command: string,
+          args?: Record<string, unknown>,
+        ): Promise<T>
+      }
+    }
   }
 }
 const API_BASE = '/api'
