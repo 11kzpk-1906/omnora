@@ -51,7 +51,12 @@ impl PythonBridge {
             .spawn()
             .map_err(|error| {
                 format!(
-                    "Could not start the OMNORA Python bridge. Install OMNORA in                      the active Python environment or set OMNORA_PYTHON. ({error})"
+                    concat!(
+                        "Could not start the OMNORA Python bridge. ",
+                        "Install OMNORA in the active Python environment or set ",
+                        "OMNORA_PYTHON. ({})"
+                    ),
+                    error
                 )
             })?;
 
