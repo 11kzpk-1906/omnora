@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-native = pytest.importorskip("omnora_native")
-
 from omnora.intelligence._native import count_markers
+
+native = pytest.importorskip("omnora_native")
 
 
 def test_native_marker_counts_match_python_reference_for_ascii() -> None:
