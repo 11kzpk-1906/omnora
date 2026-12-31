@@ -12,7 +12,7 @@ OMNORA is an open-source, local-first engineering productivity toolkit for indiv
 - No mandatory account, telemetry, or cloud service.
 - Explicit project paths; no automatic repository scanning.
 - Read-only analysis by default.
-- Bounded file counts, file sizes, and report sizes.
+- Bounded file counts, per-file sizes, aggregate scan bytes, and report sizes.
 - Transparent findings instead of misleading quality scores.
 - Cross-platform target: Windows, macOS, and Linux.
 
