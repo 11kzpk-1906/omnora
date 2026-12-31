@@ -32,8 +32,9 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
 - Parsers consume user-supplied report files and do not run the corresponding tools.
 - Workflow plans are previews only. OMNORA never executes suggested shell commands.
 - Recursive source scans accept configurable file-count, per-file byte, and aggregate-byte
-  limits (the aggregate default is 50,000,000 bytes). Reads are bounded even if a file grows
-  after its initial size check.
+  limits (the aggregate default is 50,000,000 bytes per analysis pass). Reads are bounded even
+  if a file grows after its initial size check. The combined health report forwards this limit
+  to each scanner.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Persistent snapshots stay in the local SQLite database.
 
