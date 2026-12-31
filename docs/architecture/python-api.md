@@ -39,8 +39,9 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
   including declarations encoded as UTF-16 or UTF-32. Ruff JSON is also size-bounded.
 - Workflow manifests are limited to 1 MB. TOML configuration is limited to 1 MB and rejects
   unknown sections and keys.
-- Saved SQLite snapshots must be JSON objects and are limited to 10 MB. On POSIX systems,
-  the database file is created/restricted to owner-only permissions.
+- Saved SQLite snapshots must be JSON objects and are limited to 10 MB each. History reads
+  are capped at 50 MB total per request. On POSIX systems, the database file is
+  created/restricted to owner-only permissions.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Persistent snapshots stay in the local SQLite database.
 
