@@ -81,3 +81,15 @@ Desktop changes are checked in CI by the Desktop CI and Desktop Native CI workfl
 - **Panels**: registered projects (from the local registry) and per-check
   diagnostics (name, status, details) are rendered from the API payload;
   both degrade to guidance text when the API is offline.
+
+
+## UI foundation
+
+Reusable primitives live in `src/components/ui/`:
+
+- `Button`: primary, secondary, outline, ghost, and danger variants; small, medium, large, and icon sizes.
+- `Badge`: neutral, brand, success, warning, and danger semantic states.
+- `Card`: composable header, title, description, content, and footer sections.
+- `cn`: conditional class composition with Tailwind conflict resolution.
+
+Use semantic theme tokens from `src/index.css` for colors, surfaces, borders, focus rings, and status states. Primitive styles are centralized in `src/App.css`; avoid adding one-off colors or duplicating component styles.

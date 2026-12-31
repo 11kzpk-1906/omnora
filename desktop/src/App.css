@@ -705,3 +705,48 @@
     }
   }
 }
+
+
+@layer components {
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  }
+  .ui-button:disabled { opacity: 0.48; cursor: not-allowed; }
+  .ui-button:active:not(:disabled) { transform: translateY(1px); }
+  .ui-button-sm { min-block-size: 30px; padding: 0 0.65rem; font-size: 0.75rem; }
+  .ui-button-md { min-block-size: 38px; padding: 0 0.9rem; }
+  .ui-button-lg { min-block-size: 44px; padding: 0 1.15rem; }
+  .ui-button-icon { inline-size: 38px; block-size: 38px; padding: 0; }
+  .ui-button-primary { background: var(--brand-solid); color: var(--brand-ink); }
+  .ui-button-primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .ui-button-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+  .ui-button-secondary:hover:not(:disabled), .ui-button-outline:hover:not(:disabled) { background: var(--brand-tint); }
+  .ui-button-outline { background: transparent; color: var(--text); border-color: var(--border-strong); }
+  .ui-button-ghost { background: transparent; color: var(--text-muted); }
+  .ui-button-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .ui-button-danger { background: color-mix(in oklch, var(--danger) 13%, var(--surface)); color: var(--danger); border-color: color-mix(in oklch, var(--danger) 30%, transparent); }
+  .ui-badge { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 22px; padding: 0.2rem 0.55rem; border: 1px solid transparent; border-radius: 999px; font-size: 0.6875rem; font-weight: 650; line-height: 1; white-space: nowrap; }
+  .ui-badge-neutral { background: var(--surface-2); color: var(--text-muted); border-color: var(--border); }
+  .ui-badge-brand { background: var(--brand-tint); color: var(--brand-text); }
+  .ui-badge-success { background: color-mix(in oklch, var(--success) 12%, var(--surface)); color: var(--success); }
+  .ui-badge-warning { background: color-mix(in oklch, var(--warning) 14%, var(--surface)); color: var(--warning); }
+  .ui-badge-danger { background: color-mix(in oklch, var(--danger) 12%, var(--surface)); color: var(--danger); }
+  .ui-card { min-inline-size: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); box-shadow: 0 1px 2px var(--shadow); }
+  .ui-card-header { display: grid; gap: 0.35rem; padding: 1.25rem 1.25rem 0; }
+  .ui-card-title { margin: 0; font-size: 0.9rem; font-weight: 650; letter-spacing: -0.01em; }
+  .ui-card-description { margin: 0; color: var(--text-muted); font-size: 0.75rem; line-height: 1.55; }
+  .ui-card-content { padding: 1.25rem; }
+  .ui-card-footer { display: flex; align-items: center; gap: 0.6rem; padding: 0 1.25rem 1.25rem; }
+}
