@@ -35,7 +35,7 @@ jobs:
           cache: pip
 
       - name: Install package and development tools
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,api]"
 
       - name: Lint
         run: ruff check .
@@ -77,7 +77,7 @@ jobs:
           cache: pip
 
       - name: Install package and development tools
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,api]"
 
       - name: Lint and type check
         run: |

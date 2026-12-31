@@ -66,7 +66,8 @@ def test_project_registry_cli_commands(tmp_path, monkeypatch) -> None:
     assert registered.exit_code == 0
     assert "Registered project #1" in registered.stdout
 
-    listed = runner.invoke(app, ["list-projects"])
+    # Wide COLUMNS so Rich does not truncate the long temp path in the table.
+    listed = runner.invoke(app, ["list-projects"], env={"COLUMNS": "300"})
     assert listed.exit_code == 0
     assert "Sample" in listed.stdout
     assert str(project.resolve()) in listed.stdout

@@ -34,6 +34,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# CI/contributor tools installable via pip (`pip install -e ".[dev]"`).
+# The fuller local set (pyinstaller, maturin, ...) lives in the PEP 735
+# dependency-group below, which pip does not install.
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "build>=1.2",
+]
 
 # FastAPI application and local API server.
 api = [
