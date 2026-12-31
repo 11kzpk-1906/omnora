@@ -44,8 +44,8 @@ def test_respects_file_and_size_limits(tmp_path: Path) -> None:
 
 
 def test_respects_aggregate_byte_budget(tmp_path: Path) -> None:
-    (tmp_path / "a.py").write_text("a\\n", encoding="utf-8")
-    (tmp_path / "b.py").write_text("b\\n", encoding="utf-8")
+    (tmp_path / "a.py").write_text("a\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("b\n", encoding="utf-8")
 
     report = inspect_project(tmp_path, max_total_bytes=2)
 
