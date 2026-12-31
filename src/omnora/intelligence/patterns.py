@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Literal
 
 from omnora.intelligence._bounded_files import (
+    FileLimitExceeded,
     IGNORED_DIRECTORIES,
     MAX_FILE_BYTES,
     MAX_FILES,
     MAX_TOTAL_BYTES,
-    FileLimitExceeded,
     read_bounded_bytes,
 )
 
