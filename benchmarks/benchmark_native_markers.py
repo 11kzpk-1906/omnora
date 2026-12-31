@@ -26,24 +26,25 @@ def main() -> int:
     if args.size_mib < 1 or args.iterations < 1:
         parser.error("size-mib and iterations must be positive")
 
-    line = "def process_item(value):  # TODO review\n    return value  # FIXME\n"
+    line = b"def process_item(value):  # TODO review\n    return value  # FIXME\n"
     repetitions = max(1, (args.size_mib * 1024 * 1024) // len(line))
-    source = line * repetitions
+    raw_source = line * repetitions
+    source = raw_source.decode("ascii")
     expected = python_reference(source)
-    if count_markers(source) != expected:
+    if count_markers(source, raw_bytes=raw_source) != expected:
         raise RuntimeError("Native and Python marker counts do not match.")
 
     def measure(function) -> float:
         start = time.perf_counter()
         for _ in range(args.iterations):
-            function(source)
+            function()
         return time.perf_counter() - start
 
-    python_seconds = measure(python_reference)
-    selected_seconds = measure(count_markers)
+    python_seconds = measure(lambda: python_reference(source))
+    selected_seconds = measure(lambda: count_markers(source, raw_bytes=raw_source))
     speedup = python_seconds / selected_seconds if selected_seconds else float("inf")
 
-    print(f"Input: {len(source.encode('ascii')) / (1024 * 1024):.2f} MiB")
+    print(f"Input: {len(raw_source) / (1024 * 1024):.2f} MiB")
     print(f"Iterations: {args.iterations}")
     print(f"Counts: TODO={expected[0]}, FIXME={expected[1]}")
     print(f"Python reference: {python_seconds:.4f}s")
