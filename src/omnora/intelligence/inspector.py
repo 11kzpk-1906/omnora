@@ -15,6 +15,7 @@ from omnora.intelligence._bounded_files import (
     FileLimitExceeded,
     read_bounded_bytes,
 )
+from omnora.intelligence._native import count_markers
 
 SOURCE_EXTENSIONS = {
     ".py", ".pyi", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
@@ -93,8 +94,8 @@ def inspect_project(
             files_analyzed += 1
             lines_total += len(lines)
             blank_lines += sum(1 for line in lines if not line.strip())
-            upper_content = content.upper()
-            todo_markers += upper_content.count("TODO") + upper_content.count("FIXME")
+            todo_count, fixme_count = count_markers(content, raw_bytes=raw_content)
+            todo_markers += todo_count + fixme_count
             extension_counts[candidate.suffix.lower()] += 1
 
     return InspectionReport(

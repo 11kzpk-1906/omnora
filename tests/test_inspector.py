@@ -20,6 +20,16 @@ def test_inspects_supported_source_files(tmp_path: Path) -> None:
     assert dict(report.extension_counts) == {".py": 1, ".ts": 1}
 
 
+def test_marker_count_preserves_unicode_fallback(tmp_path: Path) -> None:
+    (tmp_path / "unicode.py").write_text(
+        "# TODO: café\n# FIXME: naïve\n", encoding="utf-8"
+    )
+
+    report = inspect_project(tmp_path)
+
+    assert report.todo_markers == 2
+
+
 def test_skips_generated_directories(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     (tmp_path / ".git" / "hidden.py").write_text("TODO", encoding="utf-8")

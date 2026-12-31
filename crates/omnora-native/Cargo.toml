@@ -1,0 +1,17 @@
+[package]
+name = "omnora-native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Optional native accelerators for OMNORA"
+license = "Apache-2.0"
+
+[lib]
+name = "omnora_native"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3 = "0.27"
