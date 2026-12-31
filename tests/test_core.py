@@ -66,6 +66,102 @@ def test_module_registry_checks_api_and_duplicates() -> None:
         registry.register(ModuleDescriptor("future", "1.0", "Future", api_version=2))
 
 
+def test_registry_rejects_bad_names_and_filters_enabled() -> None:
+    registry = ModuleRegistry()
+    with pytest.raises(ValueError, match="trimmed"):
+        registry.register(ModuleDescriptor("", "1.0", "Empty"))
+    with pytest.raises(ValueError, match="trimmed"):
+        registry.register(ModuleDescriptor(" padded ", "1.0", "Padded"))
+
+    registry.register(ModuleDescriptor("zeta", "1.0", "Z", enabled=False))
+    registry.register(ModuleDescriptor("alpha", "1.0", "A"))
+    assert [m.name for m in registry.list_modules()] == ["alpha", "zeta"]
+    assert [m.name for m in registry.list_modules(enabled_only=True)] == ["alpha"]
+    assert registry.get("missing") is None
+
+
+def test_event_bus_rejects_blank_name_and_double_unsubscribe() -> None:
+    bus = EventBus()
+    with pytest.raises(ValueError, match="cannot be empty"):
+        bus.subscribe("  ", lambda event: None)
+
+    received: list[Event] = []
+    unsubscribe = bus.subscribe("ping", received.append)
+    assert bus.publish(Event("ping")) == 1
+    unsubscribe()
+    unsubscribe()
+    assert bus.publish(Event("ping")) == 0
+    assert len(received) == 1
+
+
+def test_config_rejects_malformed_files(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.toml"
+    broken.write_text("[general\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Unable to read OMNORA config"):
+        load_config(broken)
+
+    unknown = tmp_path / "unknown.toml"
+    unknown.write_text("[bogus]\nvalue = 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Unknown configuration section"):
+        load_config(unknown)
+
+    scalar_section = tmp_path / "scalar.toml"
+    scalar_section.write_text("general = 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be TOML tables"):
+        load_config(scalar_section)
+
+    bad_db_path = tmp_path / "bad-db.toml"
+    bad_db_path.write_text("[storage]\ndatabase_path = 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="database_path must be a string"):
+        load_config(bad_db_path)
+
+    bad_paths = tmp_path / "bad-paths.toml"
+    bad_paths.write_text("[workspaces]\npaths = [1]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="paths must be an array of strings"):
+        load_config(bad_paths)
+
+
+def test_config_platform_directories(tmp_path: Path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config.os, "name", "posix")
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
+
+    monkeypatch.setattr(config.sys, "platform", "darwin")
+    assert "Application Support" in config.get_config_dir().parts
+    assert "Application Support" in config.get_data_dir().parts
+
+    monkeypatch.setattr(config.sys, "platform", "linux")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    assert config.get_config_dir().parts[-2:] == (".config", "omnora")
+    assert config.get_data_dir().parts[-3:] == (".local", "share", "omnora")
+
+
+def test_database_validation_guards(tmp_path: Path) -> None:
+    database_path = tmp_path / "data" / "omnora.sqlite3"
+    database = Database(database_path)
+    assert database.schema_version() == 0
+
+    with pytest.raises(RuntimeError, match="not initialized"):
+        database.list_project_snapshots(tmp_path)
+
+    database.initialize()
+    with pytest.raises(ValueError, match="existing directory"):
+        database.register_project(tmp_path / "missing")
+    file_path = tmp_path / "file.txt"
+    file_path.write_text("x", encoding="utf-8")
+    with pytest.raises(ValueError, match="existing directory"):
+        database.register_project(file_path)
+
+    for bad_id in (0, -1, True):
+        with pytest.raises(ValueError, match="positive integer"):
+            database.remove_registered_project(bad_id)
+
+    with pytest.raises(ValueError, match="valid JSON"):
+        database.save_project_snapshot(tmp_path, "not json")
+
+
 def test_logging_rejects_unknown_level() -> None:
     with pytest.raises(ValueError, match="Unsupported log level"):
         configure_logging("LOUD")
