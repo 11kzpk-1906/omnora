@@ -86,3 +86,90 @@ def test_coverage_without_branch_data_and_rejects_entities(tmp_path: Path) -> No
     )
     with pytest.raises(ValueError, match="DTD and entity"):
         parse_coverage_xml_report(unsafe)
+
+
+def test_report_path_and_limit_validation(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        parse_ruff_json_report(tmp_path / "missing.json")
+
+    with pytest.raises(ValueError, match="not a file"):
+        parse_ruff_json_report(tmp_path)
+
+    report_path = tmp_path / "ruff.json"
+    report_path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be positive"):
+        parse_ruff_json_report(report_path, max_bytes=0)
+    with pytest.raises(ValueError, match="must be positive"):
+        parse_ruff_json_report(report_path, max_diagnostics=0)
+
+
+def test_rejects_malformed_ruff_payloads(tmp_path: Path) -> None:
+    invalid_json = tmp_path / "invalid.json"
+    invalid_json.write_text("not json", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid Ruff JSON"):
+        parse_ruff_json_report(invalid_json)
+
+    non_dict = tmp_path / "non-dict.json"
+    non_dict.write_text(json.dumps([1]), encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON objects"):
+        parse_ruff_json_report(non_dict)
+
+    too_many = tmp_path / "many.json"
+    entry = {
+        "code": "F401",
+        "message": "x",
+        "filename": "a.py",
+        "location": {"row": 1, "column": 1},
+    }
+    too_many.write_text(json.dumps([entry, entry]), encoding="utf-8")
+    with pytest.raises(ValueError, match="diagnostic limit"):
+        parse_ruff_json_report(too_many, max_diagnostics=1)
+
+
+def test_ruff_diagnostic_defaults_for_missing_or_bad_fields(tmp_path: Path) -> None:
+    report_path = tmp_path / "ruff.json"
+    report_path.write_text(
+        json.dumps(
+            [
+                {"location": "not-an-object"},
+                {"code": "E501", "location": {"row": "bad", "column": None}},
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    report = parse_ruff_json_report(report_path)
+
+    assert report.diagnostics == 2
+    first = next(item for item in report.findings if item.code == "UNKNOWN")
+    assert first.message == "No message supplied."
+    assert (first.line, first.column) == (1, 1)
+    bad_row = next(item for item in report.findings if item.code == "E501")
+    assert (bad_row.line, bad_row.column) == (1, 1)
+
+
+def test_rejects_malformed_coverage_reports(tmp_path: Path) -> None:
+    invalid_xml = tmp_path / "invalid.xml"
+    invalid_xml.write_text("<coverage", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid coverage XML"):
+        parse_coverage_xml_report(invalid_xml)
+
+    wrong_root = tmp_path / "wrong.xml"
+    wrong_root.write_text("<report />", encoding="utf-8")
+    with pytest.raises(ValueError, match="Cobertura-style"):
+        parse_coverage_xml_report(wrong_root)
+
+    bad_count = tmp_path / "bad-count.xml"
+    bad_count.write_text(
+        '<coverage lines-covered="abc" lines-valid="10" />', encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="invalid 'lines-covered'"):
+        parse_coverage_xml_report(bad_count)
+
+    negative = tmp_path / "negative.xml"
+    negative.write_text(
+        '<coverage lines-covered="-5" lines-valid="10" />', encoding="utf-8"
+    )
+    report = parse_coverage_xml_report(negative)
+    assert report.lines_covered == 0
+    assert report.line_percent == 0.0
