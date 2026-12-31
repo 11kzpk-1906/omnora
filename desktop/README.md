@@ -1,7 +1,6 @@
 # OMNORA Desktop
 
-Local-first dashboard for OMNORA: registered projects, diagnostic checks,
-and local API connection status. Built with React 19, TypeScript, and Vite.
+Local-first desktop application for OMNORA. The existing dashboard is built with React 19, TypeScript, and Vite; the native desktop host uses Tauri 2 and Rust.
 
 The UI talks only to the local Python API (`omnora.api`) on your machine.
 No account, telemetry, or cloud service is involved.
@@ -29,6 +28,32 @@ to the Python API at `http://127.0.0.1:8000` (see `vite.config.ts`). If the
 API is not running, the dashboard shows an offline state instead of our
 placeholder data.
 
+## Native desktop shell
+
+The Tauri 2 host is in `src-tauri/`. It uses a minimal capability set and
+does not enable shell, filesystem, process, or updater permissions. The
+Python package remains the source of truth for analysis and persistence.
+
+For the current development scaffold, run the Vite frontend and native host
+in separate terminals:
+
+Terminal 1:
+
+```bash
+pnpm dev -- --host 127.0.0.1
+```
+
+Terminal 2:
+
+```bash
+pnpm native:run
+```
+
+The native window loads the Vite development URL. Production builds use
+`../dist` as the frontend asset directory. Installer bundling and managed
+Python sidecar lifecycle are intentionally separate follow-up milestones;
+the shell is not yet a self-contained distributable.
+
 ## Scripts
 
 | Command        | Description                                   |
@@ -38,7 +63,7 @@ placeholder data.
 | `pnpm build`   | Type-check (`tsc -b`) and build for production |
 | `pnpm preview` | Preview the production build locally          |
 
-Desktop changes are checked in CI by the Desktop CI workflows
+Desktop changes are checked in CI by the Desktop CI and Desktop Native CI workflows
 (`.github/workflows/desktop-ci.yml` for pull requests,
 `.github/workflows/desktop-ci-main.yml` for `main`).
 
