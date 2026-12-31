@@ -301,6 +301,14 @@ Rust will be considered only for measured performance bottlenecks behind
 narrow optional interfaces. Python remains the portable reference
 implementation.
 
+## Rust optimization stage
+
+The first native experiment is deliberately narrow: an optional Rust marker
+counter behind the existing Python inspector. It does not replace directory
+walking, file limits, decoding, AST analysis, or any public Python API. Broader
+Rust work requires repeatable benchmark evidence and equivalent correctness
+tests before it can be adopted.
+
 ## Privacy and safety
 
 - No mandatory network connection, account, or telemetry.
