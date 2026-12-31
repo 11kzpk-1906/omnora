@@ -64,10 +64,14 @@ def test_empty_project_has_no_findings(tmp_path: Path) -> None:
 
 def test_health_forwards_aggregate_scan_budget(tmp_path: Path) -> None:
     source = "def ready():\n    return True\n"
-    (tmp_path / "a.py").write_text(source, encoding="utf-8")
+    first_file = tmp_path / "a.py"
+    first_file.write_text(source, encoding="utf-8")
     (tmp_path / "b.py").write_text(source, encoding="utf-8")
 
-    report = build_project_health_report(tmp_path, max_total_bytes=len(source))
+    # Use the on-disk size because Windows text mode translates newlines.
+    report = build_project_health_report(
+        tmp_path, max_total_bytes=first_file.stat().st_size
+    )
 
     assert report.source_files == 1
     assert report.python_files == 1
