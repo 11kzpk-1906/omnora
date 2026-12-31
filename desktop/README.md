@@ -1,75 +1,55 @@
-# React + TypeScript + Vite
+# OMNORA Desktop
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Local-first dashboard for OMNORA: registered projects, diagnostic checks,
+and local API connection status. Built with React 19, TypeScript, and Vite.
 
-Currently, two official plugins are available:
+The UI talks only to the local Python API (`omnora.api`) on your machine.
+No account, telemetry, or cloud service is involved.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Prerequisites
 
-## React Compiler
+- Node.js 22+
+- pnpm 10 (`corepack enable && corepack prepare pnpm@10 --activate`)
+- The OMNORA Python API running locally (from the repository root):
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+  ```bash
+  python -m pip install -e ".[api]"
+  python -m uvicorn omnora.api.app:app --host 127.0.0.1 --port 8000
+  ```
 
-## Expanding the ESLint configuration
+## Development
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+pnpm install
+pnpm dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The dev server runs at <http://127.0.0.1:5173> and proxies `/api` requests
+to the Python API at `http://127.0.0.1:8000` (see `vite.config.ts`). If the
+API is not running, the dashboard shows an offline state instead of our
+placeholder data.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Scripts
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Command        | Description                                   |
+| -------------- | --------------------------------------------- |
+| `pnpm dev`     | Start the Vite dev server with HMR            |
+| `pnpm lint`    | Run ESLint                                    |
+| `pnpm build`   | Type-check (`tsc -b`) and build for production |
+| `pnpm preview` | Preview the production build locally          |
 
-```
+Desktop changes are checked in CI by the Desktop CI workflows
+(`.github/workflows/desktop-ci.yml` for pull requests,
+`.github/workflows/desktop-ci-main.yml` for `main`).
+
+## Notes
+
+- **Themes**: light, dark, and system (top-bar toggle, persisted in
+  `localStorage`, applied before first paint). Colors are semantic tokens
+  built on `light-dark()` — components should use tokens from
+  `src/index.css`, never hard-coded colors.
+- **Loading states**: first load uses layout-matched skeleton cards
+  (delayed so fast local responses never flash), with `aria-busy` and a
+  polite live status region for assistive technology.
+- **Accessibility**: skip link, visible focus rings, `aria-current` nav
+  state, and reduced-motion support are built in.

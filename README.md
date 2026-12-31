@@ -192,6 +192,33 @@ Registration stores only a display name, canonical directory path, and creation 
 
 ```
 
+## Desktop dashboard
+
+The React + TypeScript app in [`desktop/`](desktop/) shows registered
+projects, diagnostic checks, and API connection status from the local
+Python API. It supports light, dark, and system themes.
+
+Run the API (from the repository root, with the `api` extra installed):
+
+```bash
+python -m pip install -e ".[api]"
+python -m uvicorn omnora.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Then start the desktop app (Node.js 22+, pnpm 10):
+
+```bash
+cd desktop
+corepack enable && corepack prepare pnpm@10 --activate
+pnpm install
+pnpm dev
+```
+
+The dev server runs at <http://127.0.0.1:5173> and proxies `/api` requests
+to the local Python API on port 8000. Desktop changes are linted and built
+in CI by the Desktop CI workflows. See [`desktop/README.md`](desktop/README.md)
+for details.
+
 ## Current capabilities
 
 - Python package and CLI.
@@ -207,7 +234,7 @@ Registration stores only a display name, canonical directory path, and creation 
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
 - Local Ruff/coverage ingestion, preview-only workflow plans, and optional loopback-only AI explanations.
-- Optional local FastAPI service (`omnora.api`, via the `api` extra) with read-only health and dashboard status endpoints.
+- Optional local FastAPI service (`omnora.api`, via the `api` extra) with read-only health and dashboard status endpoints, plus a React/TypeScript desktop dashboard in `desktop/` with light/dark/system themes.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
