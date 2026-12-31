@@ -93,3 +93,31 @@ Reusable primitives live in `src/components/ui/`:
 - `cn`: conditional class composition with Tailwind conflict resolution.
 
 Use semantic theme tokens from `src/index.css` for colors, surfaces, borders, focus rings, and status states. Primitive styles are centralized in `src/App.css`; avoid adding one-off colors or duplicating component styles.
+
+
+## Native Python bridge
+
+The Tauri desktop host starts a managed, persistent Python sidecar using
+`python -u -m omnora.desktop_bridge`. Install the local OMNORA package into
+the Python environment used by the desktop process before launching:
+
+```powershell
+# From the repository root
+python -m pip install -e .
+```
+
+If the Python executable is not named `python` or is not on PATH, set
+`OMNORA_PYTHON` to its full executable path before starting the desktop app:
+
+```powershell
+$env:OMNORA_PYTHON = "C:\\Path\\To\\Python\\python.exe"
+```
+
+The bridge uses bounded JSON-lines messages over stdin/stdout. Its initial
+allowlist contains read-only health, dashboard, project-list and explicit-path
+source-inspection operations. Project code is never executed, project files
+are never modified or uploaded, and the bridge does not initialize the
+database implicitly. Standard output is reserved for protocol messages;
+diagnostic messages are sent to standard error. The existing FastAPI service
+remains available for browser-based development, while the native Tauri app
+uses the sidecar directly.
