@@ -85,7 +85,6 @@ def discover_python_tests(
             if read_limit < 1:
                 skipped += 1
                 continue
-            examined += 1
             try:
                 raw_source = read_bounded_bytes(candidate, max_bytes=read_limit)
             except (OSError, FileLimitExceeded):
@@ -98,6 +97,8 @@ def discover_python_tests(
                 skipped += 1
                 continue
 
+            # Count only successfully decoded source files toward the file limit.
+            examined += 1
             relative = candidate.relative_to(project)
             if not _is_test_file(candidate, relative):
                 continue
