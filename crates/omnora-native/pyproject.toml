@@ -12,3 +12,4 @@ license = { text = "Apache-2.0" }
 [tool.maturin]
 bindings = "pyo3"
 module-name = "omnora_native"
+features = ["extension-module"]
