@@ -7,7 +7,14 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from omnora.intelligence.inspector import IGNORED_DIRECTORIES, MAX_FILE_BYTES, MAX_FILES
+from omnora.intelligence._bounded_files import (
+    IGNORED_DIRECTORIES,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+    FileLimitExceeded,
+    read_bounded_bytes,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +65,7 @@ def analyze_python_project(
     *,
     max_files: int = MAX_FILES,
     max_file_bytes: int = MAX_FILE_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
     long_function_lines: int = 50,
     complexity_threshold: int = 10,
     parameter_threshold: int = 5,
@@ -68,11 +76,13 @@ def analyze_python_project(
         raise FileNotFoundError(f"Project path does not exist: {project}")
     if not project.is_dir():
         raise NotADirectoryError(f"Project path is not a directory: {project}")
-    if min(max_files, max_file_bytes, long_function_lines, complexity_threshold,
-           parameter_threshold) < 1:
+    if min(max_files, max_file_bytes, max_total_bytes, long_function_lines,
+           complexity_threshold, parameter_threshold) < 1:
         raise ValueError("Analysis limits and thresholds must be positive integers.")
 
     analyzed = skipped = syntax_errors = classes = functions = 0
+    total_bytes = 0
+    examined = 0
     findings: list[MaintainabilityFinding] = []
 
     for directory, dirnames, filenames in os.walk(project, followlinks=False):
@@ -85,15 +95,24 @@ def analyze_python_project(
             candidate = current / filename
             if candidate.is_symlink() or candidate.suffix.lower() not in {".py", ".pyi"}:
                 continue
-            if analyzed >= max_files:
+            if examined >= max_files:
+                skipped += 1
+                continue
+            examined += 1
+            remaining_bytes = max_total_bytes - total_bytes
+            read_limit = min(max_file_bytes, remaining_bytes)
+            if read_limit < 1:
                 skipped += 1
                 continue
             try:
-                if candidate.stat().st_size > max_file_bytes:
-                    skipped += 1
-                    continue
-                source = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
+                raw_source = read_bounded_bytes(candidate, max_bytes=read_limit)
+            except (OSError, FileLimitExceeded):
+                skipped += 1
+                continue
+            total_bytes += len(raw_source)
+            try:
+                source = raw_source.decode("utf-8")
+            except UnicodeError:
                 skipped += 1
                 continue
 
