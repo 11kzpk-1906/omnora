@@ -1,9 +1,11 @@
 name: CI
 
+# Trusted events only. This workflow may write to the default-branch
+# cache (pip), so it must never check out or execute pull-request code;
+# pull requests run in ci-pr.yml without any cache. See
+# CodeQL actions/cache-poisoning.
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -25,8 +27,6 @@ jobs:
 
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -69,8 +69,6 @@ jobs:
 
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
