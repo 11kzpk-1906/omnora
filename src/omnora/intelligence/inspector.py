@@ -7,21 +7,21 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from omnora.intelligence._bounded_files import (
+    IGNORED_DIRECTORIES,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+    FileLimitExceeded,
+    read_bounded_bytes,
+)
+
 SOURCE_EXTENSIONS = {
     ".py", ".pyi", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
     ".java", ".kt", ".kts", ".go", ".rs", ".c", ".h", ".cc", ".cpp",
     ".hpp", ".cs", ".rb", ".php", ".swift", ".scala", ".sh", ".bash",
     ".ps1", ".sql", ".html", ".css", ".scss", ".vue", ".svelte",
 }
-IGNORED_DIRECTORIES = {
-    ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
-    ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build",
-    "target", ".next", ".tox", ".idea", ".vscode",
-}
-MAX_FILES = 5000
-MAX_FILE_BYTES = 1_000_000
-
-
 @dataclass(frozen=True, slots=True)
 class InspectionReport:
     """Aggregate metrics from a bounded, read-only source inspection."""
@@ -40,6 +40,7 @@ def inspect_project(
     *,
     max_files: int = MAX_FILES,
     max_file_bytes: int = MAX_FILE_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
 ) -> InspectionReport:
     """Inspect supported text source files without executing or modifying them."""
     project = Path(root).expanduser()
@@ -47,11 +48,13 @@ def inspect_project(
         raise FileNotFoundError(f"Project path does not exist: {project}")
     if not project.is_dir():
         raise NotADirectoryError(f"Project path is not a directory: {project}")
-    if max_files < 1 or max_file_bytes < 1:
+    if min(max_files, max_file_bytes, max_total_bytes) < 1:
         raise ValueError("Inspection limits must be positive integers.")
 
     extension_counts: Counter[str] = Counter()
     files_analyzed = lines_total = blank_lines = todo_markers = files_skipped = 0
+    files_examined = 0
+    total_bytes = 0
 
     for directory, dirnames, filenames in os.walk(project, followlinks=False):
         current = Path(directory)
@@ -63,15 +66,24 @@ def inspect_project(
             candidate = current / filename
             if candidate.is_symlink() or candidate.suffix.lower() not in SOURCE_EXTENSIONS:
                 continue
-            if files_analyzed >= max_files:
+            if files_examined >= max_files:
+                files_skipped += 1
+                continue
+            files_examined += 1
+            remaining_bytes = max_total_bytes - total_bytes
+            read_limit = min(max_file_bytes, remaining_bytes)
+            if read_limit < 1:
                 files_skipped += 1
                 continue
             try:
-                if candidate.stat().st_size > max_file_bytes:
-                    files_skipped += 1
-                    continue
-                content = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
+                raw_content = read_bounded_bytes(candidate, max_bytes=read_limit)
+            except (OSError, FileLimitExceeded):
+                files_skipped += 1
+                continue
+            total_bytes += len(raw_content)
+            try:
+                content = raw_content.decode("utf-8")
+            except UnicodeError:
                 files_skipped += 1
                 continue
 
