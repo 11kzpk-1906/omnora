@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from omnora.intelligence._native import count_markers
 from omnora.intelligence._bounded_files import (
     IGNORED_DIRECTORIES,
     MAX_FILE_BYTES,
@@ -93,8 +94,8 @@ def inspect_project(
             files_analyzed += 1
             lines_total += len(lines)
             blank_lines += sum(1 for line in lines if not line.strip())
-            upper_content = content.upper()
-            todo_markers += upper_content.count("TODO") + upper_content.count("FIXME")
+            todo_count, fixme_count = count_markers(content)
+            todo_markers += todo_count + fixme_count
             extension_counts[candidate.suffix.lower()] += 1
 
     return InspectionReport(
