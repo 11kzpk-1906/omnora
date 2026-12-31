@@ -1,0 +1,66 @@
+"""Tests for the local FastAPI application (requires the ``api`` extra)."""
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from omnora.api.app import app  # noqa: E402
+from omnora.core.database import Database  # noqa: E402
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    return TestClient(app), tmp_path
+
+
+def test_health_reports_local_mode_and_uninitialized_database(client) -> None:
+    test_client, tmp_path = client
+    response = test_client.get("/api/health")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "healthy"
+    assert payload["mode"] == "local"
+    assert payload["database_initialized"] is False
+    assert not (tmp_path / "data" / "omnora.sqlite3").exists()
+
+
+def test_dashboard_without_initialization_creates_no_database(client) -> None:
+    test_client, tmp_path = client
+    response = test_client.get("/api/dashboard")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["projects"] == 0
+    assert payload["registered_projects"] == []
+    assert payload["database_initialized"] is False
+    assert payload["diagnostics"]
+    assert payload["issues"] == sum(
+        1 for item in payload["diagnostics"] if item["status"] != "ok"
+    )
+    assert payload["system_status"] in {"ready", "warning"}
+    assert not (tmp_path / "data" / "omnora.sqlite3").exists()
+
+
+def test_dashboard_lists_registered_projects(client) -> None:
+    test_client, tmp_path = client
+    project = tmp_path / "sample"
+    project.mkdir()
+    database = Database(tmp_path / "data" / "omnora.sqlite3")
+    database.initialize()
+    database.register_project(project, name="Sample")
+
+    response = test_client.get("/api/dashboard")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["database_initialized"] is True
+    assert payload["projects"] == 1
+    assert payload["registered_projects"][0]["name"] == "Sample"
+    assert payload["registered_projects"][0]["path"] == str(project.resolve())
+
+    health = test_client.get("/api/health").json()
+    assert health["database_initialized"] is True
