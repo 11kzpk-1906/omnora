@@ -7,6 +7,7 @@ operations, never executes project code, and never writes to project files.
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,7 @@ def _registered_projects() -> tuple[bool, list[dict[str, Any]]]:
             for project in database.list_registered_projects()
         ]
         return True, projects
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return False, []
 
 
@@ -146,7 +147,10 @@ def process_request(raw_line: bytes) -> bytes:
 
 def main() -> int:
     """Serve one JSON-lines request per stdin line; stdout is protocol-only."""
-    for raw_line in sys.stdin.buffer:
+    while True:
+        raw_line = sys.stdin.buffer.readline(MAX_REQUEST_BYTES + 1)
+        if not raw_line:
+            break
         if len(raw_line) > MAX_REQUEST_BYTES:
             sys.stdout.buffer.write(process_request(raw_line))
             sys.stdout.buffer.flush()
