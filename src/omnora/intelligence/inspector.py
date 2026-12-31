@@ -7,7 +7,6 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from omnora.intelligence._native import count_markers
 from omnora.intelligence._bounded_files import (
     IGNORED_DIRECTORIES,
     MAX_FILE_BYTES,
@@ -16,6 +15,7 @@ from omnora.intelligence._bounded_files import (
     FileLimitExceeded,
     read_bounded_bytes,
 )
+from omnora.intelligence._native import count_markers
 
 SOURCE_EXTENSIONS = {
     ".py", ".pyi", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
