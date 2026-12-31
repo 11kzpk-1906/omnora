@@ -54,7 +54,7 @@ ignored.
 The local SQLite database is created only by explicit initialization or
 write commands. On POSIX systems, OMNORA creates/restricts the database file
 to owner-only permissions. Saved project snapshots must be JSON objects and
-are limited to 10 MB each.
+are limited to 10 MB each. History reads are capped at 50 MB total per request.
 
 ## Source inventory
 
