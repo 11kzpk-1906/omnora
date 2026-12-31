@@ -7,9 +7,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from omnora.intelligence.inspector import IGNORED_DIRECTORIES, MAX_FILE_BYTES, MAX_FILES
-
-MAX_TOTAL_BYTES = 50_000_000
+from omnora.intelligence._bounded_files import (
+    IGNORED_DIRECTORIES,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+)
 
 
 @dataclass(frozen=True, slots=True)
