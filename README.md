@@ -260,12 +260,20 @@ for details.
 
 ## Python-first roadmap
 
-The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
+The Python core is implemented and validated at the current pre-alpha scope.
+It includes the local CLI, configuration and SQLite foundation, documented
+intelligence APIs, bounded static analysis and report ingestion, preview-only
+workflow planning, optional loopback-only explanations, and the read-only
+local API used by the desktop dashboard.
 
-- Public API stability, resource-limit hardening, packaging, and documentation.
-- Final cross-platform validation and release readiness.
+The Python core release checks cover Python 3.11–3.14, Linux, Windows, and
+macOS. CI enforces a 95% coverage floor and builds and smoke-tests both wheel
+and source distributions. This marks the end of the Python-first foundation
+phase, not a 1.0 stability guarantee.
 
-Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
+Rust will be considered only for measured performance bottlenecks behind
+narrow optional interfaces. Python remains the portable reference
+implementation.
 
 ## Privacy and safety
 
