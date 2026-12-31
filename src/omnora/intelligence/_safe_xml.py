@@ -10,7 +10,7 @@ def reject_xml_dtd(content: bytes, *, report_name: str) -> None:
     interleave NUL bytes. Removing NULs before checking also catches those
     declarations without decoding an untrusted document first.
     """
-    normalized = content.upper().replace(b"\\x00", b"")
+    normalized = content.upper().replace(b"\x00", b"")
     if b"<!DOCTYPE" in normalized or b"<!ENTITY" in normalized:
         raise ValueError(
             f"DTD and entity declarations are not allowed in {report_name}."
