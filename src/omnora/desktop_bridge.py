@@ -122,7 +122,11 @@ def process_request(raw_line: bytes) -> bytes:
         result = _dispatch(method, params)
         response = {"id": request_id, "ok": True, "result": result}
     except (json.JSONDecodeError, UnicodeDecodeError, BridgeRequestError) as exc:
-        response = {"id": request_id, "ok": False, "error": {"code": "invalid_request", "message": str(exc)}}
+        response = {
+            "id": request_id,
+            "ok": False,
+            "error": {"code": "invalid_request", "message": str(exc)},
+        }
     except Exception:
         # Keep exception details out of the protocol; diagnostics belong on stderr.
         print("OMNORA desktop bridge operation failed.", file=sys.stderr, flush=True)
@@ -138,7 +142,10 @@ def process_request(raw_line: bytes) -> bytes:
             {
                 "id": request_id,
                 "ok": False,
-                "error": {"code": "response_too_large", "message": "Response exceeded the size limit."},
+                "error": {
+                    "code": "response_too_large",
+                    "message": "Response exceeded the size limit.",
+                },
             },
             separators=(",", ":"),
         ).encode("utf-8")
