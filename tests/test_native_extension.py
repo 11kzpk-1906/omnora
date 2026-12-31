@@ -17,5 +17,5 @@ def test_native_marker_counts_match_python_reference_for_ascii() -> None:
 
 
 def test_native_extension_declines_non_ascii_input() -> None:
-    assert native.count_ascii_markers("TODO café".encode("utf-8")) is None
+    assert native.count_ascii_markers("TODO café".encode()) is None
     assert count_markers("TODO café") == (1, 0)
