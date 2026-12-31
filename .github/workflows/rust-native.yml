@@ -49,13 +49,14 @@ jobs:
         run: python -m pip install maturin pytest
 
       - name: Build optional Python extension
-        run: maturin build --manifest-path crates/omnora-native/Cargo.toml --release --out dist-native
+        working-directory: crates/omnora-native
+        run: maturin build --release --out ../../dist-native
 
       - name: Install optional extension
         run: python -m pip install --no-deps dist-native/*.whl
 
       - name: Test native and Python contract
-        run: python -m pytest -q tests/test_native_fallback.py tests/test_native_extension.py
+        run: PYTHONPATH=src python -m pytest -q tests/test_native_fallback.py tests/test_native_extension.py
 
       - name: Run informational benchmark
         run: python benchmarks/benchmark_native_markers.py --size-mib 4 --iterations 5
