@@ -111,6 +111,10 @@ def test_dependency_limits_and_duplicate_module_names(tmp_path: Path) -> None:
     oversized = analyze_python_imports(tmp_path, max_total_bytes=1)
     assert oversized.modules_analyzed == 0
 
+    per_file_limited = analyze_python_imports(tmp_path, max_file_bytes=1)
+    assert per_file_limited.modules_analyzed == 0
+    assert per_file_limited.files_skipped >= 1
+
     binary_dir = tmp_path / "binary"
     binary_dir.mkdir()
     (binary_dir / "bad.py").write_bytes(b"\xff\xfe")

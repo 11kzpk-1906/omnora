@@ -12,6 +12,8 @@ from omnora.intelligence._bounded_files import (
     MAX_FILE_BYTES,
     MAX_FILES,
     MAX_TOTAL_BYTES,
+    FileLimitExceeded,
+    read_bounded_bytes,
 )
 
 
@@ -193,18 +195,24 @@ def analyze_python_imports(
             if examined >= max_files:
                 skipped += 1
                 continue
+            remaining_bytes = max_total_bytes - total_bytes
+            read_limit = min(max_file_bytes, remaining_bytes)
+            if read_limit < 1:
+                skipped += 1
+                continue
             try:
-                size = candidate.stat().st_size
-                if size > max_file_bytes or total_bytes + size > max_total_bytes:
-                    skipped += 1
-                    continue
-                source = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
+                raw_source = read_bounded_bytes(candidate, max_bytes=read_limit)
+            except (OSError, FileLimitExceeded):
+                skipped += 1
+                continue
+            try:
+                source = raw_source.decode("utf-8")
+            except UnicodeError:
                 skipped += 1
                 continue
 
             examined += 1
-            total_bytes += size
+            total_bytes += len(raw_source)
             try:
                 tree = ast.parse(source, filename=str(candidate))
             except SyntaxError:
