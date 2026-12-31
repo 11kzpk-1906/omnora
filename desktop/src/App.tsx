@@ -292,6 +292,43 @@ useEffect(() => {
               )}
             </article>
 
+            <div className="stack">
+            <article className="panel">
+              <div className="panel-heading">
+                <div><h3>Diagnostics</h3><p>Runtime checks from the local API</p></div>
+              </div>
+              {dashboard && dashboard.diagnostics.length > 0 ? (
+                <ul className="diagnostic-list">
+                  {dashboard.diagnostics.map((item) => (
+                    <li key={item.name}>
+                      {item.status === 'ok' ? (
+                        <CheckCircle2 size={18} className="diag-ok" aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle size={18} className="diag-warning" aria-hidden="true" />
+                      )}
+                      <div>
+                        <strong>
+                          {item.name}
+                          <span className="sr-only">: {item.status}</span>
+                        </strong>
+                        <span>{item.details}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty-state">
+                  <div className="empty-icon"><Activity size={22} aria-hidden="true" /></div>
+                  <strong>No diagnostics yet</strong>
+                  <p>
+                    {dashboard
+                      ? 'The API reported no diagnostic checks.'
+                      : 'Connect the local API to load diagnostic checks.'}
+                  </p>
+                </div>
+              )}
+            </article>
+
             <article className="panel">
               <div className="panel-heading">
                 <div><h3>Quick actions</h3><p>Get started with OMNORA</p></div>
@@ -307,6 +344,7 @@ useEffect(() => {
                 <ArrowUpRight size={16} />
               </button>
             </article>
+            </div>
           </section>
 
           <footer>OMNORA <span>•</span> LOCAL-FIRST BY DESIGN <span>•</span> DEVELOPMENT BUILD</footer>
