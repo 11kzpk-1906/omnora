@@ -80,3 +80,268 @@ def test_project_registry_cli_commands(tmp_path, monkeypatch) -> None:
     listed_again = runner.invoke(app, ["list-projects"])
     assert listed_again.exit_code == 0
     assert "No projects registered" in listed_again.stdout
+
+
+def test_register_project_requires_init(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    result = runner.invoke(app, ["register-project", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "omnora init" in result.stdout
+
+
+def _sample_project(tmp_path):
+    project = tmp_path / "sample"
+    project.mkdir()
+    (project / "module.py").write_text(
+        "class Widget:\n"
+        "    def __init__(self, size):\n"
+        "        self.size = size\n"
+        "\n"
+        "def evaluate(expression):\n"
+        "    return eval(expression)\n",
+        encoding="utf-8",
+    )
+    return project
+
+
+def test_analyze_python_command(tmp_path) -> None:
+    result = runner.invoke(app, ["analyze-python", str(_sample_project(tmp_path))])
+    assert result.exit_code == 0, result.stdout
+    assert "Python files analyzed" in result.stdout
+    assert "Read-only analysis complete" in result.stdout
+
+
+def test_find_duplicates_command_reports_candidates(tmp_path) -> None:
+    project = tmp_path / "dupes"
+    project.mkdir()
+    body = (
+        "def calculate_{name}(items):\n"
+        "    result = 0\n"
+        "    for item in items:\n"
+        "        result += item.value\n"
+        "    if result > 100:\n"
+        "        result = result * 0.9\n"
+        "    return result\n"
+    )
+    (project / "one.py").write_text(body.format(name="total"), encoding="utf-8")
+    (project / "two.py").write_text(body.format(name="amount"), encoding="utf-8")
+
+    result = runner.invoke(app, ["find-duplicates", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "Candidate groups" in result.stdout
+    assert "not proof of identical behavior" in result.stdout
+
+
+def test_health_command_text_json_and_sarif(tmp_path) -> None:
+    import json
+
+    project = _sample_project(tmp_path)
+    text = runner.invoke(app, ["health", str(project)])
+    assert text.exit_code == 0, text.stdout
+    assert "OMNORA project health report" in text.stdout
+    assert "Read-only report complete" in text.stdout
+
+    as_json = runner.invoke(
+        app, ["health", str(project), "--format", "json"], env={"COLUMNS": "300"}
+    )
+    assert as_json.exit_code == 0, as_json.stdout
+    payload = json.loads(as_json.stdout)
+    assert payload["source_files"] == 1
+
+    as_sarif = runner.invoke(
+        app, ["health", str(project), "--format", "sarif"], env={"COLUMNS": "300"}
+    )
+    assert as_sarif.exit_code == 0, as_sarif.stdout
+    assert json.loads(as_sarif.stdout)["version"] == "2.1.0"
+
+    bad = runner.invoke(app, ["health", str(project), "--format", "yaml"])
+    assert bad.exit_code != 0
+
+
+def test_discover_tests_command(tmp_path) -> None:
+    project = _sample_project(tmp_path)
+    tests_dir = project / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_module.py").write_text(
+        "def test_widget():\n    assert True\n\n"
+        "class TestWidget:\n    def test_size(self):\n        assert True\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["discover-tests", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "Test files" in result.stdout
+    assert "test_module.py" in result.stdout
+    assert "No modules were imported" in result.stdout
+
+
+def test_test_results_command_text_and_json(tmp_path) -> None:
+    import json
+
+    report_path = tmp_path / "junit.xml"
+    report_path.write_text(
+        '<testsuites><testsuite name="unit" tests="2">'
+        '<testcase classname="sample" name="ok" time="0.25" />'
+        '<testcase classname="sample" name="bad" time="1.0">'
+        "<failure>nope</failure></testcase>"
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    text = runner.invoke(app, ["test-results", str(report_path)])
+    assert text.exit_code == 0, text.stdout
+    assert "Total test cases" in text.stdout
+    assert "No tests were executed" in text.stdout
+
+    as_json = runner.invoke(
+        app, ["test-results", str(report_path), "--format", "json"], env={"COLUMNS": "300"}
+    )
+    assert as_json.exit_code == 0, as_json.stdout
+    payload = json.loads(as_json.stdout)
+    assert payload["passed"] == 1
+    assert payload["failures"] == 1
+
+
+def test_dependency_graph_command_text_and_json(tmp_path) -> None:
+    import json
+
+    project = tmp_path / "graph"
+    project.mkdir()
+    (project / "a.py").write_text("import b\n", encoding="utf-8")
+    (project / "b.py").write_text("import os\n", encoding="utf-8")
+
+    text = runner.invoke(app, ["dependency-graph", str(project)])
+    assert text.exit_code == 0, text.stdout
+    assert "Modules analyzed" in text.stdout
+    assert "Modules were not imported or executed" in text.stdout
+
+    as_json = runner.invoke(
+        app,
+        ["dependency-graph", str(project), "--format", "json"],
+        env={"COLUMNS": "300"},
+    )
+    assert as_json.exit_code == 0, as_json.stdout
+    assert json.loads(as_json.stdout)["modules_analyzed"] == 2
+
+
+def test_review_patterns_command_text_and_json(tmp_path) -> None:
+    import json
+
+    project = _sample_project(tmp_path)
+    text = runner.invoke(app, ["review-patterns", str(project)])
+    assert text.exit_code == 0, text.stdout
+    assert "Findings" in text.stdout
+    assert "not automatic defect verdicts" in text.stdout
+
+    as_json = runner.invoke(
+        app, ["review-patterns", str(project), "--format", "json"], env={"COLUMNS": "300"}
+    )
+    assert as_json.exit_code == 0, as_json.stdout
+    assert json.loads(as_json.stdout)["findings"]
+
+
+def test_snapshot_and_history_commands(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    project = _sample_project(tmp_path)
+
+    before_init = runner.invoke(app, ["snapshot", str(project)])
+    assert before_init.exit_code == 1
+    assert "omnora init" in before_init.stdout
+
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    first = runner.invoke(app, ["snapshot", str(project)])
+    assert first.exit_code == 0, first.stdout
+    assert "Saved project snapshot #1" in first.stdout
+
+    history = runner.invoke(app, ["history", str(project)])
+    assert history.exit_code == 0, history.stdout
+    assert "Save another snapshot to compare" in history.stdout
+
+    assert runner.invoke(app, ["snapshot", str(project)]).exit_code == 0
+    history2 = runner.invoke(app, ["history", str(project)])
+    assert history2.exit_code == 0, history2.stdout
+    assert "Change since previous snapshot" in history2.stdout
+
+
+def test_lint_and_coverage_results_commands(tmp_path) -> None:
+    import json
+
+    ruff_path = tmp_path / "ruff.json"
+    ruff_path.write_text(
+        json.dumps(
+            [
+                {
+                    "code": "F401",
+                    "message": "Unused import",
+                    "filename": "src/app.py",
+                    "location": {"row": 8, "column": 1},
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    lint = runner.invoke(app, ["lint-results", str(ruff_path)])
+    assert lint.exit_code == 0, lint.stdout
+    assert "Diagnostics" in lint.stdout
+    assert "No linter was executed" in lint.stdout
+
+    lint_json = runner.invoke(
+        app, ["lint-results", str(ruff_path), "--format", "json"], env={"COLUMNS": "300"}
+    )
+    assert lint_json.exit_code == 0, lint_json.stdout
+    assert json.loads(lint_json.stdout)["diagnostics"] == 1
+
+    coverage_path = tmp_path / "coverage.xml"
+    coverage_path.write_text(
+        '<coverage lines-covered="75" lines-valid="100" '
+        'branches-covered="12" branches-valid="20" />',
+        encoding="utf-8",
+    )
+    cov = runner.invoke(app, ["coverage-results", str(coverage_path)])
+    assert cov.exit_code == 0, cov.stdout
+    assert "75/100 (75.00%)" in cov.stdout
+    assert "No tests were executed" in cov.stdout
+
+
+def test_plan_checks_command(tmp_path) -> None:
+    import json
+
+    project = tmp_path / "planned"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[project]\ndependencies = ['ruff>=0.6']\n"
+        "[project.optional-dependencies]\ndev = ['pytest>=8', 'mypy>=1']\n",
+        encoding="utf-8",
+    )
+    (project / "tests").mkdir()
+    text = runner.invoke(app, ["plan-checks", str(project)], env={"COLUMNS": "300"})
+    assert text.exit_code == 0, text.stdout
+    assert "Project types:" in text.stdout
+    assert "does not execute shell commands" in " ".join(text.stdout.split())
+
+    as_json = runner.invoke(
+        app, ["plan-checks", str(project), "--format", "json"], env={"COLUMNS": "300"}
+    )
+    assert as_json.exit_code == 0, as_json.stdout
+    commands = [step["command"] for step in json.loads(as_json.stdout)["steps"]]
+    assert "python -m pytest" in commands
+
+
+def test_explain_health_fails_cleanly_without_local_model(tmp_path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "explain-health",
+            str(_sample_project(tmp_path)),
+            "--model",
+            "test-model",
+            "--timeout-seconds",
+            "2",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Local explanation failed" in result.stdout
