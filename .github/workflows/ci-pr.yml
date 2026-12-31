@@ -42,7 +42,7 @@ jobs:
         run: mypy src
 
       - name: Run tests
-        run: pytest --cov=omnora --cov-report=term-missing
+        run: pytest --cov=omnora --cov-report=term-missing --cov-fail-under=95
 
       - name: Build distributions
         run: python -m build
@@ -52,6 +52,9 @@ jobs:
           python -m pip install --no-deps --target .wheel-check dist/*.whl
           PYTHONPATH=.wheel-check python -m omnora version
           PYTHONPATH=.wheel-check python -m omnora --help
+          python -m pip install --no-deps --target .sdist-check dist/*.tar.gz
+          PYTHONPATH=.sdist-check python -m omnora version
+          PYTHONPATH=.sdist-check python -m omnora --help
 
   cross-platform:
     name: Cross-platform smoke (${{ matrix.os }})
