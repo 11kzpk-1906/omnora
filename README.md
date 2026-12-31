@@ -43,6 +43,19 @@ Initialize OMNORA's local SQLite store only when needed:
 omnora init
 ```
 
+## Configuration and local data
+
+OMNORA reads an optional `config.toml` from the platform's user configuration
+directory. Supported settings are `general.log_level`,
+`storage.database_path`, and `workspaces.paths`. Configuration files are
+limited to 1 MB, and unknown sections or keys are rejected rather than silently
+ignored.
+
+The local SQLite database is created only by explicit initialization or
+write commands. On POSIX systems, OMNORA creates/restricts the database file
+to owner-only permissions. Saved project snapshots must be JSON objects and
+are limited to 10 MB each. History reads are capped at 50 MB total per request.
+
 ## Source inventory
 
 ```bash
@@ -120,7 +133,10 @@ omnora test-results ./artifacts/junit.xml
 omnora test-results ./artifacts/junit.xml --format json
 ```
 
-The parser is local and size-bounded, rejects DTD/entity declarations, and reports pass/failure/error/skipped counts and duration. OMNORA does not run tests automatically.
+The parser is local and size-bounded (10 MB), rejects DTD/entity declarations
+including UTF-16/UTF-32 encoded declarations, and reports
+pass/failure/error/skipped counts and duration. OMNORA does not run tests
+automatically.
 
 ## Optional local AI explanations
 
@@ -154,7 +170,10 @@ omnora coverage-results ./artifacts/coverage.xml
 omnora coverage-results ./artifacts/coverage.xml --format json
 ```
 
-Ruff JSON and Cobertura/coverage.py XML are read locally with input-size limits. OMNORA summarizes diagnostics and coverage totals; it does not run linters or tests and does not modify source files.
+Ruff JSON and Cobertura/coverage.py XML are read locally with 10 MB input-size
+limits. XML ingestion rejects DTD/entity declarations across common Unicode
+encodings. OMNORA summarizes diagnostics and coverage totals; it does not run
+linters or tests and does not modify source files.
 
 
 ## Local project history
@@ -223,7 +242,9 @@ for details.
 
 - Python package and CLI.
 - Cross-platform configuration and data paths.
-- Validated TOML configuration and configurable logging.
+- Strict, 1 MB-bounded TOML configuration and configurable logging.
+- Private POSIX SQLite database-file permissions and bounded JSON-object snapshots.
+- Shared bounded binary reads for source files, manifests, and local tool reports.
 - Local SQLite storage with explicit initialization, schema migration, project registration, and project-health snapshot history.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded source-tree inventory across common language extensions.
@@ -239,12 +260,20 @@ for details.
 
 ## Python-first roadmap
 
-The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
+The Python core is implemented and validated at the current pre-alpha scope.
+It includes the local CLI, configuration and SQLite foundation, documented
+intelligence APIs, bounded static analysis and report ingestion, preview-only
+workflow planning, optional loopback-only explanations, and the read-only
+local API used by the desktop dashboard.
 
-- Public API stability, resource-limit hardening, packaging, and documentation.
-- Final cross-platform validation and release readiness.
+The Python core release checks cover Python 3.11–3.14, Linux, Windows, and
+macOS. CI enforces a 95% coverage floor and builds and smoke-tests both wheel
+and source distributions. This marks the end of the Python-first foundation
+phase, not a 1.0 stability guarantee.
 
-Rust will be considered only for measured performance bottlenecks behind narrow optional interfaces. Python remains the portable reference implementation.
+Rust will be considered only for measured performance bottlenecks behind
+narrow optional interfaces. Python remains the portable reference
+implementation.
 
 ## Privacy and safety
 

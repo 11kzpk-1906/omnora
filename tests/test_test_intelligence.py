@@ -100,6 +100,13 @@ def test_rejects_invalid_root_and_entity_declarations(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="DTD and entity"):
         parse_junit_report(unsafe)
 
+    unsafe_utf16 = tmp_path / "unsafe-utf16.xml"
+    unsafe_utf16.write_bytes(
+        '<!DOCTYPE testsuite [<!ENTITY x "value">]><testsuite />'.encode("utf-16")
+    )
+    with pytest.raises(ValueError, match="DTD and entity"):
+        parse_junit_report(unsafe_utf16)
+
 
 def test_rejects_oversized_and_malformed_reports(tmp_path: Path) -> None:
     oversized = tmp_path / "large.xml"

@@ -77,3 +77,34 @@ def test_history_requires_initialization_and_valid_json(tmp_path: Path) -> None:
         database.save_project_snapshot(tmp_path, "not-json")
     with pytest.raises(ValueError, match="between 1 and 1000"):
         database.list_project_snapshots(tmp_path, limit=0)
+def test_snapshot_payloads_are_bounded_json_objects(tmp_path: Path) -> None:
+    database = Database(tmp_path / "omnora.db")
+    database.initialize()
+
+    with pytest.raises(ValueError, match="JSON object"):
+        database.save_project_snapshot(tmp_path, "[]")
+    with pytest.raises(ValueError, match="valid JSON"):
+        database.save_project_snapshot(tmp_path, '{"value": NaN}')
+    with pytest.raises(ValueError, match="size limit"):
+        database.save_project_snapshot(
+            tmp_path,
+            '{"value":"' + ("x" * 10_000_000) + '"}',
+        )
+def test_snapshot_history_has_an_aggregate_read_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = Database(tmp_path / "omnora.db")
+    database.initialize()
+    project = tmp_path / "project"
+    project.mkdir()
+
+    first_id = database.save_project_snapshot(project, '{"id":1}')
+    second_id = database.save_project_snapshot(project, '{"id":2}')
+    third_id = database.save_project_snapshot(project, '{"id":3}')
+
+    monkeypatch.setattr("omnora.core.database.MAX_SNAPSHOT_HISTORY_BYTES", 16)
+    snapshots = database.list_project_snapshots(project, limit=10)
+
+    assert [item.snapshot_id for item in snapshots] == [third_id, second_id]
+    assert first_id not in {item.snapshot_id for item in snapshots}
+

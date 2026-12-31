@@ -79,3 +79,17 @@ def test_dashboard_degrades_when_config_is_broken(client, monkeypatch) -> None:
     assert payload["database_initialized"] is False
     assert payload["projects"] == 0
     assert payload["registered_projects"] == []
+def test_dashboard_degrades_when_database_file_is_corrupt(client) -> None:
+    test_client, tmp_path = client
+    database_path = tmp_path / "data" / "omnora.sqlite3"
+    database_path.parent.mkdir(parents=True)
+    database_path.write_bytes(b"not a SQLite database")
+
+    response = test_client.get("/api/dashboard")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["database_initialized"] is False
+    assert payload["projects"] == 0
+    assert payload["registered_projects"] == []
+

@@ -1,5 +1,7 @@
 """Tests for OMNORA's local-first core foundations."""
 
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -92,6 +94,30 @@ def test_event_bus_rejects_blank_name_and_double_unsubscribe() -> None:
     unsubscribe()
     assert bus.publish(Event("ping")) == 0
     assert len(received) == 1
+
+
+def test_config_rejects_unknown_nested_keys_and_oversized_files(
+    tmp_path: Path,
+) -> None:
+    unknown_key = tmp_path / "unknown-key.toml"
+    unknown_key.write_text("[general]\nverbosity = 'verbose'\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Unknown configuration key"):
+        load_config(unknown_key)
+
+    oversized = tmp_path / "oversized.toml"
+    oversized.write_text("# " + "x" * 1_000_001, encoding="utf-8")
+    with pytest.raises(ValueError, match="size limit"):
+        load_config(oversized)
+
+
+def test_database_file_permissions_are_private_on_posix(tmp_path: Path) -> None:
+    if os.name == "nt":
+        pytest.skip("POSIX mode bits are not enforced on Windows.")
+
+    database_path = tmp_path / "private" / "omnora.sqlite3"
+    Database(database_path).initialize()
+
+    assert stat.S_IMODE(database_path.stat().st_mode) & 0o077 == 0
 
 
 def test_config_rejects_malformed_files(tmp_path: Path) -> None:

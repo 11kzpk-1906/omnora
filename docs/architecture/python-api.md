@@ -35,13 +35,22 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
   limits (the aggregate default is 50,000,000 bytes per analysis pass). Reads are bounded even
   if a file grows after its initial size check. The combined health report forwards this limit
   to each scanner.
+- JUnit XML and coverage XML inputs are limited to 10 MB and reject DTD/entity declarations,
+  including declarations encoded as UTF-16 or UTF-32. Ruff JSON is also size-bounded.
+- Workflow manifests are limited to 1 MB. TOML configuration is limited to 1 MB and rejects
+  unknown sections and keys.
+- Saved SQLite snapshots must be JSON objects and are limited to 10 MB each. History reads
+  are capped at 50 MB total per request. On POSIX systems, the database file is
+  created/restricted to owner-only permissions.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Persistent snapshots stay in the local SQLite database.
 
 ## Compatibility and stability
 
 Python 3.11+ is required. CI covers the supported Python versions listed in
-`pyproject.toml`. The package includes a PEP 561 `py.typed` marker.
+`pyproject.toml`, enforces a minimum 95% test coverage floor, and builds and
+smoke-tests both wheel and source distributions. The package includes a PEP 561
+`py.typed` marker.
 
 The project is pre-alpha, so public APIs may evolve before 1.0. New capabilities
 should be added through exported functions and report dataclasses. Names beginning

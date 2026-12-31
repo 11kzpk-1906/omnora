@@ -87,6 +87,13 @@ def test_coverage_without_branch_data_and_rejects_entities(tmp_path: Path) -> No
     with pytest.raises(ValueError, match="DTD and entity"):
         parse_coverage_xml_report(unsafe)
 
+    unsafe_utf16 = tmp_path / "unsafe-utf16.xml"
+    unsafe_utf16.write_bytes(
+        '<!DOCTYPE coverage [<!ENTITY x "value">]><coverage />'.encode("utf-16")
+    )
+    with pytest.raises(ValueError, match="DTD and entity"):
+        parse_coverage_xml_report(unsafe_utf16)
+
 
 def test_report_path_and_limit_validation(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="does not exist"):
@@ -173,3 +180,23 @@ def test_rejects_malformed_coverage_reports(tmp_path: Path) -> None:
     report = parse_coverage_xml_report(negative)
     assert report.lines_covered == 0
     assert report.line_percent == 0.0
+def test_ruff_report_read_is_bounded_when_file_grows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report_path = tmp_path / "ruff.json"
+    report_path.write_text("[]", encoding="utf-8")
+    original_open = Path.open
+
+    def open_and_grow(
+        path: Path, mode: str = "r", *args: object, **kwargs: object
+    ):
+        stream = original_open(path, mode, *args, **kwargs)
+        if path == report_path and mode == "rb":
+            report_path.write_bytes(b" " * 64)
+        return stream
+
+    monkeypatch.setattr(Path, "open", open_and_grow)
+
+    with pytest.raises(ValueError, match="size limit"):
+        parse_ruff_json_report(report_path, max_bytes=16)
+
