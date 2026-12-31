@@ -64,6 +64,32 @@ omnora inspect ./path/to/project
 
 Reports supported source-file counts, lines, blank lines, TODO/FIXME markers, and extension counts. Skips common generated/vendor folders and symlinks.
 
+## Optional Rust accelerator (experimental)
+
+The default installation remains Python-only. An optional PyO3 extension can
+accelerate ASCII TODO/FIXME marker counting in source inventory; non-ASCII
+source always uses the Python reference implementation, preserving Unicode
+semantics. No Rust compiler or native binary is required to use OMNORA.
+
+Build and install the accelerator from the repository root:
+
+```bash
+python -m pip install maturin
+cd crates/omnora-native
+maturin develop --release
+cd ../..
+```
+
+Run the informational comparison benchmark:
+
+```bash
+python benchmarks/benchmark_native_markers.py --size-mib 8 --iterations 15
+```
+
+The benchmark verifies identical counts before reporting timings. Results are
+machine-dependent and are not used as a pass/fail performance threshold.
+The extension remains optional; Python is the portable reference and fallback.
+
 ## Python maintainability analysis
 
 ```bash
