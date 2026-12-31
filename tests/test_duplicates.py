@@ -67,10 +67,14 @@ def test_respects_file_and_group_limits(tmp_path: Path) -> None:
 
 def test_respects_aggregate_byte_budget(tmp_path: Path) -> None:
     body = "def calculate(value):\n    return value + 1\n"
-    (tmp_path / "a.py").write_text(body, encoding="utf-8")
+    first_file = tmp_path / "a.py"
+    first_file.write_text(body, encoding="utf-8")
     (tmp_path / "b.py").write_text(body, encoding="utf-8")
 
-    report = find_duplicate_python_code(tmp_path, max_total_bytes=len(body))
+    # Use the on-disk size because Windows text mode translates newlines.
+    report = find_duplicate_python_code(
+        tmp_path, max_total_bytes=first_file.stat().st_size
+    )
 
     assert report.files_analyzed == 1
     assert report.files_skipped == 1
