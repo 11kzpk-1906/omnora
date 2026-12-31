@@ -522,6 +522,53 @@
     white-space: nowrap;
   }
 
+  .stack {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+
+  .diagnostic-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .diagnostic-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 12px 0;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .diagnostic-list li > div {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .diagnostic-list strong {
+    display: block;
+    font-size: 12px;
+  }
+
+  .diagnostic-list span {
+    display: block;
+    margin-block-start: 3px;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .diag-ok {
+    color: var(--success);
+    flex-shrink: 0;
+  }
+
+  .diag-warning {
+    color: var(--warning);
+    flex-shrink: 0;
+  }
+
   footer {
     margin-block-start: 40px;
     color: var(--text-muted);

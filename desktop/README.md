@@ -53,3 +53,6 @@ Desktop changes are checked in CI by the Desktop CI workflows
   polite live status region for assistive technology.
 - **Accessibility**: skip link, visible focus rings, `aria-current` nav
   state, and reduced-motion support are built in.
+- **Panels**: registered projects (from the local registry) and per-check
+  diagnostics (name, status, details) are rendered from the API payload;
+  both degrade to guidance text when the API is offline.
