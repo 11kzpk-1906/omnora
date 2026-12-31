@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
+from omnora.intelligence._bounded_files import MAX_TOTAL_BYTES
 from omnora.intelligence.duplicates import find_duplicate_python_code
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
@@ -50,6 +51,7 @@ def build_project_health_report(
     *,
     max_files: int = 5_000,
     max_file_bytes: int = 1_000_000,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
 ) -> ProjectHealthReport:
     """Build a local-only report from the existing bounded analysis engines.
 
@@ -59,16 +61,28 @@ def build_project_health_report(
     """
     project = Path(root).expanduser()
     inventory = inspect_project(
-        project, max_files=max_files, max_file_bytes=max_file_bytes
+        project,
+        max_files=max_files,
+        max_file_bytes=max_file_bytes,
+        max_total_bytes=max_total_bytes,
     )
     maintainability = analyze_python_project(
-        project, max_files=max_files, max_file_bytes=max_file_bytes
+        project,
+        max_files=max_files,
+        max_file_bytes=max_file_bytes,
+        max_total_bytes=max_total_bytes,
     )
     duplicates = find_duplicate_python_code(
-        project, max_files=max_files, max_file_bytes=max_file_bytes
+        project,
+        max_files=max_files,
+        max_file_bytes=max_file_bytes,
+        max_total_bytes=max_total_bytes,
     )
     patterns = analyze_python_patterns(
-        project, max_files=max_files, max_file_bytes=max_file_bytes
+        project,
+        max_files=max_files,
+        max_file_bytes=max_file_bytes,
+        max_total_bytes=max_total_bytes,
     )
 
     findings: list[HealthFinding] = []

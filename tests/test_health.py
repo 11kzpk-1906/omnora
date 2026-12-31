@@ -62,6 +62,18 @@ def test_empty_project_has_no_findings(tmp_path: Path) -> None:
     assert report.findings == ()
 
 
+def test_health_forwards_aggregate_scan_budget(tmp_path: Path) -> None:
+    source = "def ready():\n    return True\n"
+    (tmp_path / "a.py").write_text(source, encoding="utf-8")
+    (tmp_path / "b.py").write_text(source, encoding="utf-8")
+
+    report = build_project_health_report(tmp_path, max_total_bytes=len(source))
+
+    assert report.source_files == 1
+    assert report.python_files == 1
+    assert report.files_skipped == 1
+
+
 def test_health_includes_python_pattern_findings(tmp_path: Path) -> None:
     (tmp_path / "service.py").write_text(
         "def collect(items=[]):\n    return items\n", encoding="utf-8"

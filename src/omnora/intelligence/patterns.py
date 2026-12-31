@@ -8,9 +8,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
-from omnora.intelligence.inspector import IGNORED_DIRECTORIES, MAX_FILE_BYTES, MAX_FILES
+from omnora.intelligence._bounded_files import (
+    IGNORED_DIRECTORIES,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+    FileLimitExceeded,
+    read_bounded_bytes,
+)
 
-MAX_TOTAL_BYTES = 50_000_000
 PatternSeverity = Literal["review", "warning", "info"]
 
 
@@ -213,6 +219,7 @@ def analyze_python_patterns(
         raise ValueError("Analysis limits must be positive integers.")
 
     analyzed = skipped = syntax_errors = total_bytes = 0
+    examined = 0
     findings: list[PatternFinding] = []
     findings_truncated = False
 
@@ -226,21 +233,28 @@ def analyze_python_patterns(
             candidate = current / filename
             if candidate.is_symlink() or candidate.suffix.lower() not in {".py", ".pyi"}:
                 continue
-            if analyzed >= max_files:
+            if examined >= max_files:
+                skipped += 1
+                continue
+            examined += 1
+            remaining_bytes = max_total_bytes - total_bytes
+            read_limit = min(max_file_bytes, remaining_bytes)
+            if read_limit < 1:
                 skipped += 1
                 continue
             try:
-                size = candidate.stat().st_size
-                if size > max_file_bytes or total_bytes + size > max_total_bytes:
-                    skipped += 1
-                    continue
-                source = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
+                raw_source = read_bounded_bytes(candidate, max_bytes=read_limit)
+            except (OSError, FileLimitExceeded):
+                skipped += 1
+                continue
+            total_bytes += len(raw_source)
+            try:
+                source = raw_source.decode("utf-8")
+            except UnicodeError:
                 skipped += 1
                 continue
 
             analyzed += 1
-            total_bytes += size
             try:
                 tree = ast.parse(source, filename=str(candidate))
             except SyntaxError:

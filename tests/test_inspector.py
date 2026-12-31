@@ -43,6 +43,17 @@ def test_respects_file_and_size_limits(tmp_path: Path) -> None:
     assert report.files_skipped == 2
 
 
+def test_respects_aggregate_byte_budget(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("a\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("b\n", encoding="utf-8")
+
+    report = inspect_project(tmp_path, max_total_bytes=2)
+
+    assert report.files_analyzed == 1
+    assert report.files_skipped == 1
+    assert report.lines_total == 1
+
+
 def test_rejects_missing_or_non_directory_path(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         inspect_project(tmp_path / "missing")
@@ -55,6 +66,8 @@ def test_rejects_missing_or_non_directory_path(tmp_path: Path) -> None:
 def test_rejects_non_positive_limits(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="positive"):
         inspect_project(tmp_path, max_files=0)
+    with pytest.raises(ValueError, match="positive"):
+        inspect_project(tmp_path, max_total_bytes=0)
 
 
 def test_skips_oversized_and_undecodable_files(tmp_path: Path) -> None:
