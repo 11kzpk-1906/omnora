@@ -64,3 +64,18 @@ def test_dashboard_lists_registered_projects(client) -> None:
 
     health = test_client.get("/api/health").json()
     assert health["database_initialized"] is True
+
+
+def test_dashboard_degrades_when_config_is_broken(client, monkeypatch) -> None:
+    import omnora.api.app as api_app
+
+    test_client, _tmp_path = client
+
+    def broken_config():
+        raise ValueError("bad config")
+
+    monkeypatch.setattr(api_app, "load_config", broken_config)
+    payload = test_client.get("/api/dashboard").json()
+    assert payload["database_initialized"] is False
+    assert payload["projects"] == 0
+    assert payload["registered_projects"] == []

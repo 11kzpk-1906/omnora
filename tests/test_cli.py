@@ -1,7 +1,9 @@
 """CLI integration tests."""
 
+import pytest
 from typer.testing import CliRunner
 
+import omnora.cli as cli_module
 from omnora import __version__
 from omnora.cli import app
 
@@ -509,3 +511,116 @@ def test_explain_health_success_with_fake_explainer(tmp_path, monkeypatch) -> No
     assert result.exit_code == 0, result.stdout
     assert "fake-model" in result.stdout
     assert "Metrics look fine." in result.stdout
+
+
+def _raiser(message: str = "boom"):
+    def _raise(*args, **kwargs):
+        raise ValueError(message)
+
+    return _raise
+
+
+@pytest.mark.parametrize(
+    ("command", "patched", "message"),
+    [
+        ("inspect", "inspect_project", "Inspection failed"),
+        ("analyze-python", "analyze_python_project", "Analysis failed"),
+        ("find-duplicates", "find_duplicate_python_code", "Duplicate analysis failed"),
+        ("health", "build_project_health_report", "Health report failed"),
+        ("discover-tests", "discover_python_tests", "Test discovery failed"),
+        ("dependency-graph", "analyze_python_imports", "Dependency analysis failed"),
+        ("review-patterns", "analyze_python_patterns", "Pattern analysis failed"),
+        ("plan-checks", "build_workflow_plan", "Workflow plan failed"),
+    ],
+)
+def test_command_failures_exit_1(tmp_path, monkeypatch, command, patched, message) -> None:
+    project = tmp_path / "sample"
+    project.mkdir()
+    monkeypatch.setattr(cli_module, patched, _raiser())
+    result = runner.invoke(app, [command, str(project)])
+    assert result.exit_code == 1
+    assert message in _normalized(result)
+
+
+def test_snapshot_failure_after_init(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    project = tmp_path / "sample"
+    project.mkdir()
+    assert runner.invoke(app, ["init"]).exit_code == 0
+
+    monkeypatch.setattr(cli_module, "build_project_health_report", _raiser())
+    result = runner.invoke(app, ["snapshot", str(project)])
+    assert result.exit_code == 1
+    assert "Snapshot failed" in _normalized(result)
+
+
+def test_registry_listing_and_removal_failures(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+    from omnora.core.database import Database
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    project = tmp_path / "sample"
+    project.mkdir()
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    assert runner.invoke(app, ["register-project", str(project)]).exit_code == 0
+
+    def boom(self, *args, **kwargs):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(Database, "list_registered_projects", boom)
+    listed = runner.invoke(app, ["list-projects"])
+    assert listed.exit_code == 1
+    assert "Project listing failed" in _normalized(listed)
+
+    monkeypatch.setattr(Database, "remove_registered_project", boom)
+    removed = runner.invoke(app, ["unregister-project", "1"])
+    assert removed.exit_code == 1
+    assert "Project unregistration failed" in _normalized(removed)
+
+
+def test_history_lookup_failure(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+    from omnora.core.database import Database
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    project = tmp_path / "sample"
+    project.mkdir()
+    assert runner.invoke(app, ["init"]).exit_code == 0
+
+    def boom(self, *args, **kwargs):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(Database, "list_project_snapshots", boom)
+    result = runner.invoke(app, ["history", str(project)])
+    assert result.exit_code == 1
+    assert "History lookup failed" in _normalized(result)
+
+
+def test_coverage_results_json_format(tmp_path) -> None:
+    import json
+
+    coverage_path = tmp_path / "coverage.xml"
+    coverage_path.write_text(
+        '<coverage lines-covered="75" lines-valid="100" />', encoding="utf-8"
+    )
+    result = runner.invoke(
+        app, ["coverage-results", str(coverage_path), "--format", "json"],
+        env={"COLUMNS": "300"},
+    )
+    assert result.exit_code == 0, result.stdout
+    assert json.loads(result.stdout)["line_percent"] == 75.0
+
+
+def test_module_main_shows_help(monkeypatch) -> None:
+    import runpy
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["omnora", "--help"])
+    with pytest.raises(SystemExit) as excinfo:
+        runpy.run_module("omnora.__main__", run_name="__main__")
+    assert excinfo.value.code == 0
