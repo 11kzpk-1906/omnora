@@ -9,9 +9,9 @@ from omnora.intelligence._bounded_files import FileLimitExceeded, read_bounded_b
 
 def test_reads_a_file_within_the_byte_limit(tmp_path: Path) -> None:
     source = tmp_path / "source.py"
-    source.write_bytes(b"value = 1\\n")
+    source.write_bytes(b"value = 1\n")
 
-    assert read_bounded_bytes(source, max_bytes=32) == b"value = 1\\n"
+    assert read_bounded_bytes(source, max_bytes=32) == b"value = 1\n"
 
 
 def test_rejects_a_file_that_already_exceeds_the_limit(tmp_path: Path) -> None:
