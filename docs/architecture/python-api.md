@@ -45,6 +45,20 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Persistent snapshots stay in the local SQLite database.
 
+## Optional native acceleration
+
+The experimental `omnora_native` PyO3 extension is not a required dependency
+and is not imported by the default installation unless it is available.
+Python remains the reference implementation. The first accelerator handles
+ASCII TODO/FIXME marker counting only; non-ASCII input falls back to Python so
+Unicode uppercasing semantics remain unchanged.
+
+Native changes must preserve the Python contract, remain optional across
+supported platforms, and include equivalence tests plus repeatable benchmarks.
+Do not port a scanner or analysis module to Rust solely because it appears
+computationally intensive. Profile representative projects first and retain
+the Python implementation as the correctness oracle.
+
 ## Compatibility and stability
 
 Python 3.11+ is required. CI covers the supported Python versions listed in
