@@ -345,3 +345,167 @@ def test_explain_health_fails_cleanly_without_local_model(tmp_path) -> None:
     )
     assert result.exit_code == 1
     assert "Local explanation failed" in result.stdout
+
+
+def _normalized(result) -> str:
+    return " ".join(result.stdout.split())
+
+
+def test_registry_error_paths(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+
+    uninitialized_list = runner.invoke(app, ["list-projects"])
+    assert uninitialized_list.exit_code == 1
+    assert "omnora init" in uninitialized_list.stdout
+
+    uninitialized_remove = runner.invoke(app, ["unregister-project", "1"])
+    assert uninitialized_remove.exit_code == 1
+    assert "omnora init" in uninitialized_remove.stdout
+
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    project = tmp_path / "sample"
+    project.mkdir()
+    assert runner.invoke(app, ["register-project", str(project)]).exit_code == 0
+
+    duplicate = runner.invoke(app, ["register-project", str(project)])
+    assert duplicate.exit_code == 1
+    assert "already registered" in _normalized(duplicate)
+
+    missing = runner.invoke(app, ["unregister-project", "99"])
+    assert missing.exit_code == 0
+    assert "No registered project found with ID #99" in _normalized(missing)
+
+
+def test_analyze_python_findings_table(tmp_path) -> None:
+    project = tmp_path / "wide"
+    project.mkdir()
+    (project / "wide.py").write_text(
+        "def wide(a, b, c, d, e, f, g):\n    return a + b\n", encoding="utf-8"
+    )
+    result = runner.invoke(app, ["analyze-python", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "Explainable findings" in _normalized(result)
+
+
+def test_find_duplicates_without_candidates(tmp_path) -> None:
+    project = tmp_path / "unique"
+    project.mkdir()
+    (project / "one.py").write_text("def one():\n    return 1\n", encoding="utf-8")
+    result = runner.invoke(app, ["find-duplicates", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "No structural duplicate candidates found" in _normalized(result)
+
+
+def test_health_without_findings(tmp_path) -> None:
+    project = tmp_path / "empty"
+    project.mkdir()
+    result = runner.invoke(app, ["health", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "No reportable signals found" in _normalized(result)
+
+
+def test_report_commands_reject_bad_format_and_bad_files(tmp_path) -> None:
+    xml_path = tmp_path / "bad.xml"
+    xml_path.write_text("not xml", encoding="utf-8")
+    json_path = tmp_path / "bad.json"
+    json_path.write_text("not json", encoding="utf-8")
+    project = tmp_path / "proj"
+    project.mkdir()
+
+    for command, argument in [
+        ("test-results", str(xml_path)),
+        ("dependency-graph", str(project)),
+        ("review-patterns", str(project)),
+        ("lint-results", str(json_path)),
+        ("coverage-results", str(xml_path)),
+        ("plan-checks", str(project)),
+    ]:
+        bad_format = runner.invoke(app, [command, argument, "--format", "yaml"])
+        assert bad_format.exit_code == 2, (command, bad_format.output)
+
+    bad_junit = runner.invoke(app, ["test-results", str(xml_path)])
+    assert bad_junit.exit_code == 1
+    assert "Test report parsing failed" in _normalized(bad_junit)
+
+    bad_lint = runner.invoke(app, ["lint-results", str(json_path)])
+    assert bad_lint.exit_code == 1
+    assert "Lint report parsing failed" in _normalized(bad_lint)
+
+    bad_coverage = runner.invoke(app, ["coverage-results", str(xml_path)])
+    assert bad_coverage.exit_code == 1
+    assert "Coverage report parsing failed" in _normalized(bad_coverage)
+
+
+def test_dependency_graph_reports_cycles(tmp_path) -> None:
+    project = tmp_path / "cyclic"
+    project.mkdir()
+    (project / "x.py").write_text("import y\n", encoding="utf-8")
+    (project / "y.py").write_text("import x\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["dependency-graph", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "Import cycles to review" in _normalized(result)
+    assert "x → y" in _normalized(result)
+
+
+def test_review_patterns_without_findings(tmp_path) -> None:
+    project = tmp_path / "clean"
+    project.mkdir()
+    (project / "clean.py").write_text("value = 1\n", encoding="utf-8")
+    result = runner.invoke(app, ["review-patterns", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "No configured Python patterns were found" in _normalized(result)
+
+
+def test_history_requires_init_and_reports_empty(tmp_path, monkeypatch) -> None:
+    from omnora.core import config
+
+    monkeypatch.setattr(config, "get_config_dir", lambda: tmp_path / "config")
+    monkeypatch.setattr(config, "get_data_dir", lambda: tmp_path / "data")
+    project = tmp_path / "sample"
+    project.mkdir()
+
+    before_init = runner.invoke(app, ["history", str(project)])
+    assert before_init.exit_code == 1
+    assert "omnora init" in before_init.stdout
+
+    assert runner.invoke(app, ["init"]).exit_code == 0
+    empty = runner.invoke(app, ["history", str(project)])
+    assert empty.exit_code == 0, empty.stdout
+    assert "No snapshots found" in _normalized(empty)
+
+
+def test_plan_checks_without_manifests(tmp_path) -> None:
+    project = tmp_path / "bare"
+    project.mkdir()
+    result = runner.invoke(app, ["plan-checks", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert "No checks could be inferred" in _normalized(result)
+
+
+def test_explain_health_success_with_fake_explainer(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    import omnora.cli as cli_module
+
+    class FakeExplainer:
+        def __init__(self, model, **kwargs):
+            self.model = model
+
+        def explain(self, report):
+            return SimpleNamespace(model=self.model, explanation="Metrics look fine.")
+
+    monkeypatch.setattr(cli_module, "OllamaExplainer", FakeExplainer)
+    project = tmp_path / "sample"
+    project.mkdir()
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["explain-health", str(project), "--model", "fake-model"]
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "fake-model" in result.stdout
+    assert "Metrics look fine." in result.stdout
