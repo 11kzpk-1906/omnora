@@ -8,6 +8,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
+from omnora.intelligence._bounded_files import FileLimitExceeded, read_bounded_bytes
+from omnora.intelligence._safe_xml import reject_xml_dtd
+
 MAX_REPORT_BYTES = 10_000_000
 MAX_DIAGNOSTICS = 50_000
 
@@ -54,11 +57,10 @@ def _read_bounded_report(path: Path | str, *, max_bytes: int) -> tuple[Path, byt
         raise ValueError(f"Report path is not a file: {report_path}")
     if max_bytes < 1:
         raise ValueError("Report size limit must be positive.")
-    if report_path.stat().st_size > max_bytes:
-        raise ValueError(f"Report exceeds the {max_bytes}-byte size limit.")
-    content = report_path.read_bytes()
-    if len(content) > max_bytes:
-        raise ValueError(f"Report exceeds the {max_bytes}-byte size limit.")
+    try:
+        content = read_bounded_bytes(report_path, max_bytes=max_bytes)
+    except FileLimitExceeded as exc:
+        raise ValueError(f"Report exceeds the {max_bytes}-byte size limit.") from exc
     return report_path.resolve(), content
 
 
@@ -74,7 +76,7 @@ def parse_ruff_json_report(
         raise ValueError("Diagnostic limit must be positive.")
     try:
         payload = json.loads(content)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"Invalid Ruff JSON report: {exc}") from exc
     if not isinstance(payload, list):
         raise ValueError("Expected Ruff JSON report to contain a list of diagnostics.")
@@ -123,12 +125,10 @@ def parse_coverage_xml_report(
 ) -> CoverageReport:
     """Parse a local Cobertura/coverage.py XML summary with bounded input."""
     report_path, content = _read_bounded_report(path, max_bytes=max_bytes)
-    upper_content = content.upper()
-    if b"<!DOCTYPE" in upper_content or b"<!ENTITY" in upper_content:
-        raise ValueError("DTD and entity declarations are not allowed in coverage reports.")
+    reject_xml_dtd(content, report_name="coverage reports")
     try:
         root = ElementTree.fromstring(content)
-    except ElementTree.ParseError as exc:
+    except (ElementTree.ParseError, RecursionError) as exc:
         raise ValueError(f"Invalid coverage XML report: {exc}") from exc
     if root.tag != "coverage":
         raise ValueError("Expected a Cobertura-style <coverage> root element.")
