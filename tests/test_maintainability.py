@@ -47,8 +47,8 @@ def test_respects_limits_and_validates_thresholds(tmp_path: Path) -> None:
 
 
 def test_respects_aggregate_byte_budget(tmp_path: Path) -> None:
-    (tmp_path / "a.py").write_text("x = 1\\n", encoding="utf-8")
-    (tmp_path / "b.py").write_text("y = 2\\n", encoding="utf-8")
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("y = 2\n", encoding="utf-8")
 
     report = analyze_python_project(tmp_path, max_total_bytes=6)
 
