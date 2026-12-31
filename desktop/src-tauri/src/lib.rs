@@ -41,8 +41,7 @@ impl PythonBridge {
             None => {}
         }
 
-        let python =
-            std::env::var_os("OMNORA_PYTHON").unwrap_or_else(|| "python".into());
+        let python = std::env::var_os("OMNORA_PYTHON").unwrap_or_else(|| "python".into());
         let mut child = Command::new(python)
             .args(["-u", "-m", "omnora.desktop_bridge"])
             .stdin(Stdio::piped())
