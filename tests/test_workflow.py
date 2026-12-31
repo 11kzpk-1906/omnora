@@ -107,3 +107,25 @@ def test_workflow_tolerates_non_table_project_metadata(tmp_path: Path) -> None:
 
     assert report.project_types == ("Python",)
     assert report.steps == ()
+def test_workflow_manifest_read_is_bounded_when_file_grows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest = tmp_path / "pyproject.toml"
+    manifest.write_text("[project]\\nname = 'sample'\\n", encoding="utf-8")
+    original_open = Path.open
+
+    def open_and_grow(
+        path: Path, mode: str = "r", *args: object, **kwargs: object
+    ):
+        stream = original_open(path, mode, *args, **kwargs)
+        if path == manifest and mode == "rb":
+            manifest.write_bytes(b"#" + b"x" * 1_000_001)
+        return stream
+
+    monkeypatch.setattr(Path, "open", open_and_grow)
+
+    report = build_workflow_plan(tmp_path)
+
+    assert report.project_types == ()
+    assert any("exceeds the manifest size limit" in note for note in report.notes)
+
