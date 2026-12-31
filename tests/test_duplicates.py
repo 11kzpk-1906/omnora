@@ -70,3 +70,52 @@ def test_rejects_invalid_path_and_limits(tmp_path: Path) -> None:
         find_duplicate_python_code(tmp_path / "missing")
     with pytest.raises(ValueError, match="positive"):
         find_duplicate_python_code(tmp_path, max_groups=0)
+    file_path = tmp_path / "module.py"
+    file_path.write_text("x = 1\n", encoding="utf-8")
+    with pytest.raises(NotADirectoryError):
+        find_duplicate_python_code(file_path)
+
+
+def test_annotations_and_docstrings_are_normalized(tmp_path: Path) -> None:
+    template = (
+        "def calculate_{name}(items: list) -> int:\n"
+        "    \"\"\"{docstring}\"\"\"\n"
+        "    result = 0\n"
+        "    for item in items:\n"
+        "        result += item.value\n"
+        "    if result > 100:\n"
+        "        result = result * 0.9\n"
+        "    def helper(value: int) -> int:\n"
+        "        return value + result\n"
+        "    return helper(result)\n"
+    )
+    (tmp_path / "one.py").write_text(
+        template.format(name="alpha", docstring="First summary"), encoding="utf-8"
+    )
+    (tmp_path / "two.py").write_text(
+        template.format(name="beta", docstring="Completely different words"),
+        encoding="utf-8",
+    )
+
+    report = find_duplicate_python_code(tmp_path)
+    # Outer functions and their inner helpers are all considered.
+    assert report.functions_considered == 4
+    assert any(
+        {item.function for item in group.locations}
+        == {"calculate_alpha", "calculate_beta"}
+        for group in report.groups
+    )
+
+
+def test_duplicate_skips_oversized_and_undecodable_files(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+    oversized = find_duplicate_python_code(tmp_path, max_file_bytes=1)
+    assert oversized.files_analyzed == 0
+    assert oversized.files_skipped == 1
+
+    binary_dir = tmp_path / "binary"
+    binary_dir.mkdir()
+    (binary_dir / "bad.py").write_bytes(b"\xff\xfe")
+    undecodable = find_duplicate_python_code(binary_dir)
+    assert undecodable.files_analyzed == 0
+    assert undecodable.files_skipped == 1

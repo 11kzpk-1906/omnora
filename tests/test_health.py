@@ -86,3 +86,18 @@ def test_sarif_export_preserves_rule_and_location(tmp_path: Path) -> None:
     result = run["results"][0]
     assert result["ruleId"] == "OMNORA/python-patterns"
     assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 1
+
+
+def test_health_includes_maintainability_and_coverage_findings(tmp_path) -> None:
+    (tmp_path / "wide.py").write_text(
+        "def wide(a, b, c, d, e, f):\n    return a\n", encoding="utf-8"
+    )
+    (tmp_path / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+
+    report = build_project_health_report(tmp_path)
+    categories = {item.category for item in report.findings}
+
+    assert "maintainability" in categories
+    assert "analysis-coverage" in categories
+    coverage = next(item for item in report.findings if item.category == "analysis-coverage")
+    assert coverage.severity == "incomplete"
