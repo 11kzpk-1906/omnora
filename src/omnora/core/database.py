@@ -13,6 +13,7 @@ from pathlib import Path
 
 SCHEMA_VERSION = 3
 MAX_SNAPSHOT_JSON_BYTES = 10_000_000
+MAX_SNAPSHOT_HISTORY_BYTES = 50_000_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,8 +328,10 @@ class Database:
             raise RuntimeError("Local history is not initialized; run 'omnora init' first.")
 
         normalized_path = str(Path(project_path).expanduser().resolve())
+        snapshots: list[ProjectSnapshot] = []
+        total_bytes = 0
         with self._connection() as connection:
-            rows = connection.execute(
+            cursor = connection.execute(
                 """
                 SELECT id, project_path, created_at, report_json
                 FROM project_snapshots
@@ -337,13 +340,19 @@ class Database:
                 LIMIT ?
                 """,
                 (normalized_path, limit),
-            ).fetchall()
-        return tuple(
-            ProjectSnapshot(
-                snapshot_id=int(row["id"]),
-                project_path=str(row["project_path"]),
-                created_at=str(row["created_at"]),
-                report_json=str(row["report_json"]),
             )
-            for row in rows
-        )
+            for row in cursor:
+                report_json = str(row["report_json"])
+                report_bytes = len(report_json.encode("utf-8"))
+                if total_bytes + report_bytes > MAX_SNAPSHOT_HISTORY_BYTES:
+                    break
+                total_bytes += report_bytes
+                snapshots.append(
+                    ProjectSnapshot(
+                        snapshot_id=int(row["id"]),
+                        project_path=str(row["project_path"]),
+                        created_at=str(row["created_at"]),
+                        report_json=report_json,
+                    )
+                )
+        return tuple(snapshots)
