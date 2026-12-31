@@ -7,6 +7,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
+from omnora.intelligence._bounded_files import FileLimitExceeded, read_bounded_bytes
+from omnora.intelligence._safe_xml import reject_xml_dtd
+
 MAX_REPORT_BYTES = 10_000_000
 
 
@@ -37,20 +40,14 @@ def parse_junit_report(
     if max_bytes < 1:
         raise ValueError("Report size limit must be positive.")
     try:
-        if report_path.stat().st_size > max_bytes:
-            raise ValueError(f"Test report exceeds the {max_bytes}-byte size limit.")
-        content = report_path.read_bytes()
-    except OSError:
-        raise
-    if len(content) > max_bytes:
-        raise ValueError(f"Test report exceeds the {max_bytes}-byte size limit.")
-    upper_content = content.upper()
-    if b"<!DOCTYPE" in upper_content or b"<!ENTITY" in upper_content:
-        raise ValueError("DTD and entity declarations are not allowed in test reports.")
+        content = read_bounded_bytes(report_path, max_bytes=max_bytes)
+    except FileLimitExceeded as exc:
+        raise ValueError(f"Test report exceeds the {max_bytes}-byte size limit.") from exc
 
+    reject_xml_dtd(content, report_name="test reports")
     try:
         root = ElementTree.fromstring(content)
-    except ElementTree.ParseError as exc:
+    except (ElementTree.ParseError, RecursionError) as exc:
         raise ValueError(f"Invalid JUnit XML report: {exc}") from exc
 
     if root.tag not in {"testsuite", "testsuites"}:
