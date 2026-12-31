@@ -20,7 +20,9 @@ on:
       - "Cargo.lock"
       - "crates/omnora-native/**"
       - "src/omnora/intelligence/_native.py"
+      - "src/omnora/intelligence/inspector.py"
       - "tests/test_native*.py"
+      - "tests/test_inspector.py"
       - "benchmarks/benchmark_native_markers.py"
       - ".github/workflows/rust-native.yml"
   workflow_dispatch:
