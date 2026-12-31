@@ -8,7 +8,9 @@ on:
       - "Cargo.lock"
       - "crates/omnora-native/**"
       - "src/omnora/intelligence/_native.py"
+      - "src/omnora/intelligence/inspector.py"
       - "tests/test_native*.py"
+      - "tests/test_inspector.py"
       - "benchmarks/benchmark_native_markers.py"
       - ".github/workflows/rust-native.yml"
   push:
@@ -41,6 +43,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Rust lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run Rust unit tests
         run: cargo test --workspace
