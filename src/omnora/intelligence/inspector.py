@@ -22,6 +22,8 @@ SOURCE_EXTENSIONS = {
     ".hpp", ".cs", ".rb", ".php", ".swift", ".scala", ".sh", ".bash",
     ".ps1", ".sql", ".html", ".css", ".scss", ".vue", ".svelte",
 }
+
+
 @dataclass(frozen=True, slots=True)
 class InspectionReport:
     """Aggregate metrics from a bounded, read-only source inspection."""
