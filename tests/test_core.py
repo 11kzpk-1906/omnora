@@ -100,7 +100,7 @@ def test_config_rejects_unknown_nested_keys_and_oversized_files(
     tmp_path: Path,
 ) -> None:
     unknown_key = tmp_path / "unknown-key.toml"
-    unknown_key.write_text("[general]\\nverbosity = 'verbose'\\n", encoding="utf-8")
+    unknown_key.write_text("[general]\nverbosity = 'verbose'\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Unknown configuration key"):
         load_config(unknown_key)
 
