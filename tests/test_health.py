@@ -63,7 +63,7 @@ def test_empty_project_has_no_findings(tmp_path: Path) -> None:
 
 
 def test_health_forwards_aggregate_scan_budget(tmp_path: Path) -> None:
-    source = "def ready():\\n    return True\\n"
+    source = "def ready():\n    return True\n"
     (tmp_path / "a.py").write_text(source, encoding="utf-8")
     (tmp_path / "b.py").write_text(source, encoding="utf-8")
 
