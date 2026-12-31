@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "native:run": "cargo run --manifest-path src-tauri/Cargo.toml",
+    "native:check": "cargo check --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",
