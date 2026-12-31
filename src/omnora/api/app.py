@@ -1,5 +1,6 @@
 """Local FastAPI application exposing read-only OMNORA status."""
 
+import sqlite3
 from typing import Any
 
 from fastapi import FastAPI
@@ -19,7 +20,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET"],
     allow_headers=["Content-Type"],
 )
 
@@ -40,7 +41,7 @@ def _registered_projects() -> tuple[bool, list[dict[str, Any]]]:
             for project in database.list_registered_projects()
         ]
         return True, projects
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return False, []
 
 
