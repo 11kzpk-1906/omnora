@@ -8,6 +8,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from omnora.intelligence._bounded_files import FileLimitExceeded, read_bounded_bytes
+
 MAX_MANIFEST_BYTES = 1_000_000
 
 
@@ -35,14 +37,18 @@ def _read_manifest(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     if not path.is_file():
         return None, None
     try:
-        if path.stat().st_size > MAX_MANIFEST_BYTES:
-            return None, f"{path.name} exceeds the manifest size limit and was ignored."
-        raw = path.read_bytes()
+        raw = read_bounded_bytes(path, max_bytes=MAX_MANIFEST_BYTES)
+    except FileLimitExceeded:
+        return None, f"{path.name} exceeds the manifest size limit and was ignored."
+    except OSError:
+        return None, f"{path.name} could not be read and was ignored."
+
+    try:
         if path.suffix == ".toml":
             data = tomllib.loads(raw.decode("utf-8"))
         else:
             data = json.loads(raw)
-    except (OSError, UnicodeError, ValueError, json.JSONDecodeError, tomllib.TOMLDecodeError):
+    except (UnicodeError, ValueError, RecursionError):
         return None, f"{path.name} could not be parsed and was ignored."
     if not isinstance(data, dict):
         return None, f"{path.name} did not contain an object and was ignored."
