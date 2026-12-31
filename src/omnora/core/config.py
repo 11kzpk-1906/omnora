@@ -52,14 +52,17 @@ def load_config(path: Path | str | None = None) -> OmnoraConfig:
     try:
         with config_path.open("rb") as stream:
             content = stream.read(MAX_CONFIG_BYTES + 1)
-        if len(content) > MAX_CONFIG_BYTES:
-            raise ValueError(
-                f"OMNORA config exceeds the {MAX_CONFIG_BYTES}-byte size limit."
-            )
+    except OSError as exc:
+        raise ValueError(f"Unable to read OMNORA config at {config_path}: {exc}") from exc
+
+    if len(content) > MAX_CONFIG_BYTES:
+        raise ValueError(
+            f"OMNORA config exceeds the {MAX_CONFIG_BYTES}-byte size limit."
+        )
+
+    try:
         raw: dict[str, Any] = tomllib.loads(content.decode("utf-8"))
-    except ValueError:
-        raise
-    except (OSError, UnicodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
+    except (UnicodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
         raise ValueError(f"Unable to read OMNORA config at {config_path}: {exc}") from exc
 
     unknown = set(raw) - {"general", "storage", "workspaces"}
