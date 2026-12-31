@@ -226,7 +226,7 @@ def test_bridge_rejects_invalid_method_and_params_types() -> None:
 
 
 def test_bridge_rejects_invalid_utf8() -> None:
-    response = json.loads(process_request(b"\\xff"))
+    response = json.loads(process_request(bytes([255])))
 
     assert response["ok"] is False
     assert response["error"]["code"] == "invalid_request"
@@ -235,7 +235,7 @@ def test_bridge_rejects_invalid_utf8() -> None:
 def test_bridge_main_skips_blank_lines(monkeypatch) -> None:
     from omnora import desktop_bridge
 
-    source = io.TextIOWrapper(io.BytesIO(b"\\n  \\n"))
+    source = io.TextIOWrapper(io.BytesIO(bytes([10, 32, 32, 10])))
     destination_buffer = io.BytesIO()
     destination = io.TextIOWrapper(destination_buffer)
     monkeypatch.setattr(sys, "stdin", source)
