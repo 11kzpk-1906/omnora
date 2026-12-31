@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA_VERSION = 3
+MAX_SNAPSHOT_JSON_BYTES = 10_000_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,8 +43,29 @@ class Database:
 
     def connect(self) -> sqlite3.Connection:
         """Open a connection with safe, predictable SQLite settings."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            if not self.path.exists():
+                try:
+                    descriptor = os.open(
+                        self.path,
+                        os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                        0o600,
+                    )
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(descriptor)
+            else:
+                os.chmod(self.path, 0o600)
+
         connection = sqlite3.connect(self.path, timeout=10.0)
+        if os.name != "nt":
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                connection.close()
+                raise
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 10000")
@@ -227,7 +249,11 @@ class Database:
     def remove_registered_project(self, project_id: int) -> bool:
         """Remove registration metadata only; never delete project files."""
         self._require_schema(3, "Project registration")
-        if isinstance(project_id, bool) or project_id < 1:
+        if (
+            isinstance(project_id, bool)
+            or not isinstance(project_id, int)
+            or project_id < 1
+        ):
             raise ValueError("Project ID must be a positive integer.")
         with self._connection() as connection:
             cursor = connection.execute(
@@ -244,10 +270,26 @@ class Database:
         """Persist one JSON project-health report in the initialized local store."""
         if self.schema_version() < 2:
             raise RuntimeError("Local history is not initialized; run 'omnora init' first.")
+        if not isinstance(report_json, str):
+            raise ValueError("Snapshot report must be a JSON object encoded as text.")
         try:
-            json.loads(report_json)
-        except json.JSONDecodeError as exc:
+            encoded_report = report_json.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Snapshot report must be valid UTF-8 JSON.") from exc
+        if len(encoded_report) > MAX_SNAPSHOT_JSON_BYTES:
+            raise ValueError(
+                f"Snapshot report exceeds the {MAX_SNAPSHOT_JSON_BYTES}-byte size limit."
+            )
+
+        def reject_non_finite(value: str) -> None:
+            raise ValueError(f"Snapshot report contains unsupported JSON value: {value}")
+
+        try:
+            parsed_report = json.loads(report_json, parse_constant=reject_non_finite)
+        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise ValueError("Snapshot report must be valid JSON.") from exc
+        if not isinstance(parsed_report, dict):
+            raise ValueError("Snapshot report must contain a JSON object at its root.")
 
         normalized_path = str(Path(project_path).expanduser().resolve())
         created_at = datetime.now(UTC).isoformat()
@@ -271,7 +313,11 @@ class Database:
         limit: int = 20,
     ) -> tuple[ProjectSnapshot, ...]:
         """Return the newest snapshots for one normalized project path."""
-        if isinstance(limit, bool) or not 1 <= limit <= 1_000:
+        if (
+            isinstance(limit, bool)
+            or not isinstance(limit, int)
+            or not 1 <= limit <= 1_000
+        ):
             raise ValueError("Snapshot history limit must be between 1 and 1000.")
         if self.schema_version() < 2:
             raise RuntimeError("Local history is not initialized; run 'omnora init' first.")
