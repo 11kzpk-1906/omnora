@@ -1,3 +1,4 @@
 [workspace]
 members = ["crates/omnora-native"]
+exclude = ["desktop/src-tauri"]
 resolver = "2"
