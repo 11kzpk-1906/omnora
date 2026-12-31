@@ -173,3 +173,75 @@ def test_bridge_stops_reading_after_oversized_input(monkeypatch) -> None:
     result = json.loads(destination_buffer.getvalue())
 
     assert result["error"]["code"] == "invalid_request"
+
+
+def test_bridge_handles_database_read_errors_without_exposing_details(monkeypatch) -> None:
+    from omnora import desktop_bridge
+
+    class BrokenDatabase:
+        def __init__(self, _path: Path) -> None:
+            raise sqlite3.OperationalError("private database detail")
+
+    monkeypatch.setattr(desktop_bridge, "Database", BrokenDatabase)
+    monkeypatch.setattr(
+        desktop_bridge,
+        "load_config",
+        lambda: _config_at(Path("unavailable.sqlite3")),
+    )
+
+    response = json.loads(process_request(b'{"id":12,"method":"health"}'))
+
+    assert response["ok"] is True
+    assert response["result"]["database_initialized"] is False
+
+
+def test_bridge_rejects_overlong_project_path() -> None:
+    request = json.dumps(
+        {
+            "id": 13,
+            "method": "inspect_project",
+            "params": {"path": "x" * 4_097},
+        }
+    ).encode()
+
+    response = json.loads(process_request(request))
+
+    assert response["ok"] is False
+    assert response["error"]["code"] == "invalid_request"
+
+
+def test_bridge_rejects_non_object_json() -> None:
+    response = json.loads(process_request(b"[]"))
+
+    assert response["ok"] is False
+    assert response["error"]["code"] == "invalid_request"
+
+
+def test_bridge_rejects_invalid_method_and_params_types() -> None:
+    bad_method = json.loads(process_request(b'{"id":14,"method":1}'))
+    bad_params = json.loads(process_request(b'{"id":15,"method":"health","params":[]}'))
+
+    assert bad_method["error"]["code"] == "invalid_request"
+    assert bad_params["error"]["code"] == "invalid_request"
+
+
+def test_bridge_rejects_invalid_utf8() -> None:
+    response = json.loads(process_request(b"\\xff"))
+
+    assert response["ok"] is False
+    assert response["error"]["code"] == "invalid_request"
+
+
+def test_bridge_main_skips_blank_lines(monkeypatch) -> None:
+    from omnora import desktop_bridge
+
+    source = io.TextIOWrapper(io.BytesIO(b"\\n  \\n"))
+    destination_buffer = io.BytesIO()
+    destination = io.TextIOWrapper(destination_buffer)
+    monkeypatch.setattr(sys, "stdin", source)
+    monkeypatch.setattr(sys, "stdout", destination)
+
+    assert desktop_bridge.main() == 0
+    destination.flush()
+
+    assert destination_buffer.getvalue() == b""
