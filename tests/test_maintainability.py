@@ -53,3 +53,44 @@ def test_rejects_invalid_project_path(tmp_path: Path) -> None:
     file_path.write_text("pass", encoding="utf-8")
     with pytest.raises(NotADirectoryError):
         analyze_python_project(file_path)
+
+
+def test_complexity_counts_boolops_and_match_cases(tmp_path: Path) -> None:
+    boolop_body = "\n".join(
+        "    if a and b and c and d:\n        return 1" for _ in range(5)
+    )
+    (tmp_path / "boolops.py").write_text(
+        f"def check(a, b, c, d):\n{boolop_body}\n    return 0\n", encoding="utf-8"
+    )
+    cases = "\n".join(f"        case {index}: pass" for index in range(12))
+    (tmp_path / "switch.py").write_text(
+        f"def route(value):\n    match value:\n{cases}\n", encoding="utf-8"
+    )
+
+    report = analyze_python_project(tmp_path)
+    complexity = [
+        item for item in report.findings if "branch complexity" in item.message
+    ]
+    assert {item.subject for item in complexity} == {"check", "route"}
+
+
+def test_vararg_and_kwarg_count_toward_parameters(tmp_path: Path) -> None:
+    (tmp_path / "params.py").write_text(
+        "def wide(a, b, c, d, *args, **kwargs):\n    return a\n", encoding="utf-8"
+    )
+    report = analyze_python_project(tmp_path)
+    assert any("parameters" in item.message for item in report.findings)
+
+
+def test_skips_oversized_and_undecodable_files(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    oversized = analyze_python_project(tmp_path, max_file_bytes=2)
+    assert oversized.files_analyzed == 0
+    assert oversized.files_skipped == 1
+
+    binary_dir = tmp_path / "binary"
+    binary_dir.mkdir()
+    (binary_dir / "bad.py").write_bytes(b"\xff\xfe")
+    undecodable = analyze_python_project(binary_dir)
+    assert undecodable.files_analyzed == 0
+    assert undecodable.files_skipped == 1

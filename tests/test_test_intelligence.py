@@ -111,3 +111,60 @@ def test_rejects_oversized_and_malformed_reports(tmp_path: Path) -> None:
     malformed.write_text("<testsuite>", encoding="utf-8")
     with pytest.raises(ValueError, match="Invalid JUnit"):
         parse_junit_report(malformed)
+
+
+def test_discovery_validates_paths_and_limits(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        discover_python_tests(tmp_path / "missing")
+    file_path = tmp_path / "test_module.py"
+    file_path.write_text("def test_one():\n    pass\n", encoding="utf-8")
+    with pytest.raises(NotADirectoryError):
+        discover_python_tests(file_path)
+    with pytest.raises(ValueError, match="positive"):
+        discover_python_tests(tmp_path, max_files=0)
+
+
+def test_discovery_limits_and_undecodable_files(tmp_path: Path) -> None:
+    (tmp_path / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    (tmp_path / "test_b.py").write_text("def test_b():\n    pass\n", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("not python\n", encoding="utf-8")
+
+    limited = discover_python_tests(tmp_path, max_files=1)
+    assert limited.files_examined == 1
+    assert limited.files_skipped == 1
+
+    oversized = discover_python_tests(tmp_path, max_file_bytes=1)
+    assert oversized.files_examined == 0
+    assert oversized.files_skipped == 2
+
+    total_limited = discover_python_tests(tmp_path, max_total_bytes=1)
+    assert total_limited.files_examined == 0
+
+    binary_dir = tmp_path / "binary"
+    binary_dir.mkdir()
+    (binary_dir / "test_bad.py").write_bytes(b"\xff\xfe")
+    undecodable = discover_python_tests(binary_dir)
+    assert undecodable.files_examined == 0
+    assert undecodable.files_skipped == 1
+
+
+def test_junit_validation_and_bad_durations(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        parse_junit_report(tmp_path / "missing.xml")
+    with pytest.raises(ValueError, match="not a file"):
+        parse_junit_report(tmp_path)
+
+    report_path = tmp_path / "junit.xml"
+    report_path.write_text(
+        '<testsuite><testcase classname="s" name="a" time="abc" />'
+        '<testcase classname="s" name="b" time="-5" />'
+        '<testcase classname="s" name="c" time="1.5" /></testsuite>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="must be positive"):
+        parse_junit_report(report_path, max_bytes=0)
+
+    report = parse_junit_report(report_path)
+    assert report.test_cases == 3
+    assert report.passed == 3
+    assert report.duration_seconds == 1.5

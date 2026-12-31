@@ -55,3 +55,17 @@ def test_rejects_missing_or_non_directory_path(tmp_path: Path) -> None:
 def test_rejects_non_positive_limits(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="positive"):
         inspect_project(tmp_path, max_files=0)
+
+
+def test_skips_oversized_and_undecodable_files(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    oversized = inspect_project(tmp_path, max_file_bytes=2)
+    assert oversized.files_analyzed == 0
+    assert oversized.files_skipped == 1
+
+    binary_dir = tmp_path / "binary"
+    binary_dir.mkdir()
+    (binary_dir / "bad.py").write_bytes(b"\xff\xfe")
+    undecodable = inspect_project(binary_dir)
+    assert undecodable.files_analyzed == 0
+    assert undecodable.files_skipped == 1

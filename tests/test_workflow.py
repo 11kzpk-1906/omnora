@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from omnora.intelligence.workflow import build_workflow_plan, workflow_plan_to_dict
 
 
@@ -75,3 +77,33 @@ def test_reports_invalid_manifests_and_empty_projects(tmp_path: Path) -> None:
     assert report.steps == ()
     assert any("could not be parsed" in note for note in report.notes)
     assert workflow_plan_to_dict(report)["root"] == str(tmp_path.resolve())
+
+
+def test_workflow_validates_paths(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        build_workflow_plan(tmp_path / "missing")
+    file_path = tmp_path / "pyproject.toml"
+    file_path.write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    with pytest.raises(NotADirectoryError):
+        build_workflow_plan(file_path)
+
+
+def test_workflow_ignores_oversized_and_non_object_manifests(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "# " + "x" * 1_000_001, encoding="utf-8"
+    )
+    (tmp_path / "package.json").write_text("[1, 2]", encoding="utf-8")
+
+    report = build_workflow_plan(tmp_path)
+
+    assert any("exceeds the manifest size limit" in note for note in report.notes)
+    assert any("did not contain an object" in note for note in report.notes)
+
+
+def test_workflow_tolerates_non_table_project_metadata(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("project = 1\ntool = 1\n", encoding="utf-8")
+
+    report = build_workflow_plan(tmp_path)
+
+    assert report.project_types == ("Python",)
+    assert report.steps == ()

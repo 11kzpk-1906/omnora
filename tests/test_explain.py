@@ -166,3 +166,35 @@ def test_rejects_redirects(
     monkeypatch.setattr(urllib.request, "build_opener", lambda *args: RedirectingOpener())
     with pytest.raises(RuntimeError, match="Could not reach the local Ollama"):
         OllamaExplainer("model").explain(report)
+
+
+def test_rejects_non_loopback_ip_and_invalid_ports() -> None:
+    with pytest.raises(ValueError, match="Only loopback"):
+        OllamaExplainer("model", base_url="http://8.8.8.8:11434")
+    with pytest.raises(ValueError, match="invalid port"):
+        OllamaExplainer("model", base_url="http://127.0.0.1:99999")
+    with pytest.raises(ValueError, match="between 1 and 65535"):
+        OllamaExplainer("model", base_url="http://127.0.0.1:0")
+
+
+def test_redirect_handler_never_redirects() -> None:
+    from omnora.intelligence.explain import _NoRedirect
+
+    handler = _NoRedirect()
+    assert (
+        handler.redirect_request(None, None, 302, "Found", None, "http://127.0.0.1/")
+        is None
+    )
+
+
+def test_rejects_empty_explanation_text(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "service.py").write_text("x = 1\n", encoding="utf-8")
+    report = build_project_health_report(tmp_path)
+    opener = FakeOpener(FakeResponse(b'{"response":"   "}'))
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *args: opener)
+
+    with pytest.raises(RuntimeError, match="did not contain explanation text"):
+        OllamaExplainer("local-model").explain(report)
