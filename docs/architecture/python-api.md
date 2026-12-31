@@ -20,6 +20,7 @@ produce JSON-compatible dictionaries.
 | Ruff JSON ingestion | `parse_ruff_json_report` |
 | Coverage XML ingestion | `parse_coverage_xml_report` |
 | Workflow preview | `build_workflow_plan` |
+| Local AI explanation (opt-in) | `OllamaExplainer` |
 
 SQLite persistence is exposed through `omnora.core.Database`. Project history requires
 an explicit `Database.initialize()` or the CLI command `omnora init`.

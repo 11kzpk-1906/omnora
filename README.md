@@ -207,13 +207,13 @@ Registration stores only a display name, canonical directory path, and creation 
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
 - Local Ruff/coverage ingestion, preview-only workflow plans, and optional loopback-only AI explanations.
+- Optional local FastAPI service (`omnora.api`, via the `api` extra) with read-only health and dashboard status endpoints.
 - Automated tests and GitHub Actions quality checks.
 
 ## Python-first roadmap
 
 The core intelligence capabilities are being built and validated before Rust is introduced. Remaining Python-stage work focuses on:
 
-- Optional local AI explanations, disabled unless explicitly configured.
 - Public API stability, resource-limit hardening, packaging, and documentation.
 - Final cross-platform validation and release readiness.
 

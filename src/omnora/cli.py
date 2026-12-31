@@ -274,7 +274,7 @@ def find_duplicates(
 def health(
     path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
     output_format: str = typer.Option(
-        "text", "--format", help="Output format: text or json."
+        "text", "--format", help="Output format: text, json, or sarif."
     ),
 ) -> None:
     """Build a combined, explainable health report for a chosen project directory."""
