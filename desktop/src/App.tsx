@@ -10,12 +10,45 @@ import {
   FolderKanban,
   Gauge,
   LayoutDashboard,
+  Monitor,
+  Moon,
   Settings,
   ShieldCheck,
+  Sun,
   Terminal,
   Zap,
 } from 'lucide-react'
 import './App.css'
+
+type ThemePreference = 'system' | 'light' | 'dark'
+
+function greetingForHour(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning.'
+  if (hour < 18) return 'Good afternoon.'
+  return 'Good evening.'
+}
+
+/** Delay skeletons so fast local responses never flash them. */
+function useDelayedLoading(loading: boolean, delay = 300): boolean {
+  const [delayElapsed, setDelayElapsed] = useState(false)
+  useEffect(() => {
+    if (!loading) return
+    const timer = window.setTimeout(() => setDelayElapsed(true), delay)
+    return () => window.clearTimeout(timer)
+  }, [loading, delay])
+  return loading && delayElapsed
+}
+
+function StatCardSkeleton() {
+  return (
+    <article className="stat-card" aria-hidden="true">
+      <div className="skeleton" style={{ blockSize: 11, inlineSize: '45%' }} />
+      <div className="skeleton skeleton-value" />
+      <div className="skeleton skeleton-label" />
+    </article>
+  )
+}
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -25,8 +58,38 @@ const navigation = [
 
 function App() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
-const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting')
-const [error, setError] = useState<string | null>(null)
+  const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting')
+  const [error, setError] = useState<string | null>(null)
+  const [theme, setTheme] = useState<ThemePreference>(() => {
+    try {
+      const stored = window.localStorage.getItem('omnora-theme')
+      return stored === 'light' || stored === 'dark' ? stored : 'system'
+    } catch {
+      return 'system'
+    }
+  })
+  const showSkeleton = useDelayedLoading(connection === 'connecting' && dashboard === null)
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (theme === 'system') {
+      delete root.dataset.theme
+    } else {
+      root.dataset.theme = theme
+    }
+    try {
+      if (theme === 'system') window.localStorage.removeItem('omnora-theme')
+      else window.localStorage.setItem('omnora-theme', theme)
+    } catch {
+      // Storage unavailable; theme still applies for this session.
+    }
+  }, [theme])
+
+  const cycleTheme = () => {
+    setTheme((current) =>
+      current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system',
+    )
+  }
 
 useEffect(() => {
   let active = true
@@ -60,8 +123,19 @@ useEffect(() => {
     window.clearInterval(interval)
   }
 }, [])
+  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
+  const statusMessage =
+    connection === 'connecting'
+      ? 'Loading dashboard from the local OMNORA API.'
+      : connection === 'online'
+        ? `Dashboard loaded. ${dashboard?.projects ?? 0} registered projects.`
+        : 'Local OMNORA API is offline. Showing unavailable state.'
+
   return (
     <main className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to overview
+      </a>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon"><Command size={21} /></div>
@@ -74,15 +148,20 @@ useEffect(() => {
         <div className="workspace-label">WORKSPACE</div>
         <nav>
           {navigation.map(({ label, icon: Icon }, index) => (
-            <button className={`nav-item ${index === 0 ? 'active' : ''}`} key={label}>
-              <Icon size={18} />
+            <button
+              type="button"
+              className={`nav-item ${index === 0 ? 'active' : ''}`}
+              key={label}
+              aria-current={index === 0 ? 'page' : undefined}
+            >
+              <Icon size={18} aria-hidden="true" />
               {label}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="nav-item"><Settings size={18} /> Settings</button>
+          <button type="button" className="nav-item"><Settings size={18} aria-hidden="true" /> Settings</button>
           <div className="profile">
             <div className="avatar">O</div>
             <div><strong>Local Workspace</strong><span>Personal instance</span></div>
@@ -90,25 +169,42 @@ useEffect(() => {
         </div>
       </aside>
 
-      <section className="main-content">
+      <section className="main-content" id="main-content" tabIndex={-1}>
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> Overview</div>
+          <nav className="breadcrumb" aria-label="Breadcrumb">
+            Workspace <span aria-hidden="true">/</span> Overview
+          </nav>
           <div className="top-actions">
-          <span className={`local-status ${connection}`}>
-  <span /> {connection === 'online' ? 'API CONNECTED' : connection === 'offline' ? 'API OFFLINE' : 'CONNECTING'}
-</span>
-            <button className="icon-button" aria-label="Help"><CircleHelp size={19} /></button>
+            <span className={`local-status ${connection}`}>
+              <span aria-hidden="true" />{' '}
+              {connection === 'online' ? 'API CONNECTED' : connection === 'offline' ? 'API OFFLINE' : 'CONNECTING'}
+            </span>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={cycleTheme}
+              aria-label={`Theme: ${theme}. Activate to change theme.`}
+              title={`Theme: ${theme}`}
+            >
+              <ThemeIcon size={19} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button" aria-label="Help">
+              <CircleHelp size={19} aria-hidden="true" />
+            </button>
           </div>
         </header>
 
-        <div className="dashboard">
+        <div className="dashboard" aria-busy={connection === 'connecting'}>
+          <p role="status" className="sr-only">
+            {statusMessage}
+          </p>
           <div className="page-heading">
             <div>
               <div className="eyebrow">MONITORING CENTER</div>
-              <h1>Good evening.</h1>
+              <h1>{greetingForHour()}</h1>
               <p>Your systems, projects and diagnostics at a glance.</p>
             </div>
-            <button className="primary-button"><Zap size={16} /> Run analysis</button>
+            <button type="button" className="primary-button"><Zap size={16} aria-hidden="true" /> Run analysis</button>
           </div>
 
           <section className="welcome-card">
@@ -126,7 +222,16 @@ useEffect(() => {
             <span>LIVE WORKSPACE</span>
           </div>
 
-          <section className="stats-grid">
+          <section className="stats-grid" aria-hidden={showSkeleton || undefined}>
+            {showSkeleton ? (
+              <>
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+              </>
+            ) : (
+              <>
   <article className="stat-card">
     <div className="stat-top"><span>PROJECTS</span><FolderKanban size={18} /></div>
     <strong>{dashboard?.projects ?? '—'}</strong>
@@ -135,8 +240,8 @@ useEffect(() => {
 
   <article className="stat-card">
     <div className="stat-top"><span>DIAGNOSTICS</span><Activity size={18} /></div>
-    <strong>{dashboard?.diagnostics ?? '—'}</strong>
-    <p>Recorded analyses</p>
+    <strong>{dashboard ? dashboard.diagnostics.length : '—'}</strong>
+    <p>Runtime checks reported</p>
   </article>
 
   <article className="stat-card">
@@ -147,36 +252,56 @@ useEffect(() => {
 
   <article className="stat-card">
     <div className="stat-top"><span>API STATUS</span><CheckCircle2 size={18} /></div>
-    <strong className="status-text">
+    <strong className={`status-text ${connection}`}>
       {connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline' : 'Connecting'}
     </strong>
     <p>{error ?? 'Local Python backend'}</p>
   </article>
+              </>
+            )}
 </section>
 
           <section className="bottom-grid">
             <article className="panel">
               <div className="panel-heading">
-                <div><h3>Recent activity</h3><p>Latest workspace events</p></div>
+                <div><h3>Registered projects</h3><p>Local OMNORA registry</p></div>
                 <button className="text-button">View all <ArrowUpRight size={15} /></button>
               </div>
-              <div className="empty-state">
-                <div className="empty-icon"><Activity size={22} /></div>
-                <strong>Nothing here yet</strong>
-                <p>Your project activity will appear here.</p>
-              </div>
+              {dashboard && dashboard.registered_projects.length > 0 ? (
+                <ul className="project-list">
+                  {dashboard.registered_projects.map((project) => (
+                    <li key={project.id}>
+                      <div className="action-icon"><FolderKanban size={18} /></div>
+                      <div>
+                        <strong>{project.name}</strong>
+                        <span>{project.path}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty-state">
+                  <div className="empty-icon"><Activity size={22} /></div>
+                  <strong>Nothing here yet</strong>
+                  <p>
+                    {dashboard
+                      ? 'Register a project with omnora register-project to see it here.'
+                      : 'Connect the local API to load registered projects.'}
+                  </p>
+                </div>
+              )}
             </article>
 
             <article className="panel">
               <div className="panel-heading">
                 <div><h3>Quick actions</h3><p>Get started with OMNORA</p></div>
               </div>
-              <button className="action-row">
+              <button type="button" className="action-row">
                 <div className="action-icon"><FolderKanban size={18} /></div>
                 <div><strong>Add a project</strong><span>Register a local project</span></div>
                 <ArrowUpRight size={16} />
               </button>
-              <button className="action-row">
+              <button type="button" className="action-row">
                 <div className="action-icon"><Terminal size={18} /></div>
                 <div><strong>Run diagnostics</strong><span>Inspect project health</span></div>
                 <ArrowUpRight size={16} />

@@ -3,11 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>desktop</title>
+    <meta
+      name="description"
+      content="OMNORA — local-first engineering intelligence dashboard."
+    />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f5f8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1016" />
+    <script>
+      try {
+        var storedTheme = localStorage.getItem('omnora-theme')
+        if (storedTheme === 'light' || storedTheme === 'dark') {
+          document.documentElement.dataset.theme = storedTheme
+        }
+      } catch (e) {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <title>OMNORA — Local-first intelligence</title>
   </head>
   <body>
     <div id="root"></div>
