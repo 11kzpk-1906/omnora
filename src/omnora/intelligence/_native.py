@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from importlib import import_module
+from typing import cast
+
 
 def _python_count_markers(content: str) -> tuple[int, int]:
     """Reference implementation; preserves Python Unicode semantics."""
@@ -26,10 +30,14 @@ def count_markers(
 
     if native_input is not None:
         try:
-            from omnora_native import count_ascii_markers
+            native_module = import_module("omnora_native")
         except (ImportError, OSError):
             pass
         else:
+            count_ascii_markers = cast(
+                Callable[[bytes], tuple[int, int] | None],
+                native_module.count_ascii_markers,
+            )
             native_result = count_ascii_markers(native_input)
             if native_result is not None:
                 return native_result
