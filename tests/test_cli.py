@@ -132,7 +132,7 @@ def test_find_duplicates_command_reports_candidates(tmp_path) -> None:
     result = runner.invoke(app, ["find-duplicates", str(project)])
     assert result.exit_code == 0, result.stdout
     assert "Candidate groups" in result.stdout
-    assert "not proof of identical behavior" in result.stdout
+    assert "not proof of identical behavior" in " ".join(result.stdout.split())
 
 
 def test_health_command_text_json_and_sarif(tmp_path) -> None:
