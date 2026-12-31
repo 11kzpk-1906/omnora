@@ -68,6 +68,15 @@ def test_bridge_inspects_only_an_explicit_project_path(tmp_path: Path) -> None:
     assert response["result"]["todo_markers"] == 1
 
 
+def test_bridge_requires_an_explicit_inspection_path() -> None:
+    response = json.loads(
+        process_request(b'{"id":11,"method":"inspect_project","params":{}}')
+    )
+
+    assert response["ok"] is False
+    assert response["error"]["code"] == "invalid_request"
+
+
 def test_bridge_rejects_unknown_methods() -> None:
     response = json.loads(process_request(b'{"id":2,"method":"run_shell"}'))
 
