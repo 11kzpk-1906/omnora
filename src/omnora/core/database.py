@@ -272,6 +272,10 @@ class Database:
             raise RuntimeError("Local history is not initialized; run 'omnora init' first.")
         if not isinstance(report_json, str):
             raise ValueError("Snapshot report must be a JSON object encoded as text.")
+        if len(report_json) > MAX_SNAPSHOT_JSON_BYTES:
+            raise ValueError(
+                f"Snapshot report exceeds the {MAX_SNAPSHOT_JSON_BYTES}-byte size limit."
+            )
         try:
             encoded_report = report_json.encode("utf-8")
         except UnicodeEncodeError as exc:
