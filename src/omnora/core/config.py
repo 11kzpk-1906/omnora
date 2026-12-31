@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+MAX_CONFIG_BYTES = 1_000_000
+
 
 def get_config_dir() -> Path:
     """Return the platform-appropriate per-user configuration directory."""
@@ -49,8 +51,15 @@ def load_config(path: Path | str | None = None) -> OmnoraConfig:
 
     try:
         with config_path.open("rb") as stream:
-            raw: dict[str, Any] = tomllib.load(stream)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+            content = stream.read(MAX_CONFIG_BYTES + 1)
+        if len(content) > MAX_CONFIG_BYTES:
+            raise ValueError(
+                f"OMNORA config exceeds the {MAX_CONFIG_BYTES}-byte size limit."
+            )
+        raw: dict[str, Any] = tomllib.loads(content.decode("utf-8"))
+    except ValueError:
+        raise
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
         raise ValueError(f"Unable to read OMNORA config at {config_path}: {exc}") from exc
 
     unknown = set(raw) - {"general", "storage", "workspaces"}
@@ -62,6 +71,23 @@ def load_config(path: Path | str | None = None) -> OmnoraConfig:
     workspaces = raw.get("workspaces", {})
     if not all(isinstance(section, dict) for section in (general, storage, workspaces)):
         raise ValueError("Configuration sections must be TOML tables.")
+
+    allowed_keys = {
+        "general": {"log_level"},
+        "storage": {"database_path"},
+        "workspaces": {"paths"},
+    }
+    for section_name, section_values in (
+        ("general", general),
+        ("storage", storage),
+        ("workspaces", workspaces),
+    ):
+        unknown_keys = set(section_values) - allowed_keys[section_name]
+        if unknown_keys:
+            names = ", ".join(sorted(unknown_keys))
+            raise ValueError(
+                f"Unknown configuration key(s) in [{section_name}]: {names}"
+            )
 
     log_level = general.get("log_level", "INFO")
     if not isinstance(log_level, str) or log_level.upper() not in {
