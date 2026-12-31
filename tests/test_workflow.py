@@ -111,7 +111,7 @@ def test_workflow_manifest_read_is_bounded_when_file_grows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     manifest = tmp_path / "pyproject.toml"
-    manifest.write_text("[project]\\nname = 'sample'\\n", encoding="utf-8")
+    manifest.write_text("[project]\nname = 'sample'\n", encoding="utf-8")
     original_open = Path.open
 
     def open_and_grow(
