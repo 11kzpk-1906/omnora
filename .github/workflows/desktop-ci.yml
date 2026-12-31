@@ -3,9 +3,6 @@ name: Desktop CI
 on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop-ci.yml"]
-  push:
-    branches: [main]
-    paths: ["desktop/**", ".github/workflows/desktop-ci.yml"]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +19,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
