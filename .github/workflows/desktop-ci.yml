@@ -3,7 +3,6 @@ name: Desktop CI
 on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop-ci.yml"]
-  workflow_dispatch:
 
 permissions:
   contents: read
