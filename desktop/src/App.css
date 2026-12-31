@@ -400,6 +400,40 @@
   height: 38px;
 }
 
+.project-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #252936;
+}
+
+.project-list li > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-list strong {
+  display: block;
+  font-size: 12px;
+}
+
+.project-list span {
+  display: block;
+  margin-top: 4px;
+  color: #777e8e;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 footer {
   margin-top: 40px;
   color: #606777;

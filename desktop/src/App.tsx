@@ -135,8 +135,8 @@ useEffect(() => {
 
   <article className="stat-card">
     <div className="stat-top"><span>DIAGNOSTICS</span><Activity size={18} /></div>
-    <strong>{dashboard?.diagnostics ?? '—'}</strong>
-    <p>Recorded analyses</p>
+    <strong>{dashboard ? dashboard.diagnostics.length : '—'}</strong>
+    <p>Runtime checks reported</p>
   </article>
 
   <article className="stat-card">
@@ -157,14 +157,32 @@ useEffect(() => {
           <section className="bottom-grid">
             <article className="panel">
               <div className="panel-heading">
-                <div><h3>Recent activity</h3><p>Latest workspace events</p></div>
+                <div><h3>Registered projects</h3><p>Local OMNORA registry</p></div>
                 <button className="text-button">View all <ArrowUpRight size={15} /></button>
               </div>
-              <div className="empty-state">
-                <div className="empty-icon"><Activity size={22} /></div>
-                <strong>Nothing here yet</strong>
-                <p>Your project activity will appear here.</p>
-              </div>
+              {dashboard && dashboard.registered_projects.length > 0 ? (
+                <ul className="project-list">
+                  {dashboard.registered_projects.map((project) => (
+                    <li key={project.id}>
+                      <div className="action-icon"><FolderKanban size={18} /></div>
+                      <div>
+                        <strong>{project.name}</strong>
+                        <span>{project.path}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty-state">
+                  <div className="empty-icon"><Activity size={22} /></div>
+                  <strong>Nothing here yet</strong>
+                  <p>
+                    {dashboard
+                      ? 'Register a project with omnora register-project to see it here.'
+                      : 'Connect the local API to load registered projects.'}
+                  </p>
+                </div>
+              )}
             </article>
 
             <article className="panel">
