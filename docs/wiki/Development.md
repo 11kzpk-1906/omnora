@@ -46,6 +46,21 @@ The desktop app uses pnpm. Check `desktop/package.json` for the current scripts 
 
 The optional extension is in `crates/omnora-native/`. Python must remain the reference implementation and a supported fallback. Any optimization should include correctness tests and a reproducible benchmark; benchmark results are machine-dependent.
 
+Build and test the extension locally:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+maturin build --release --manifest-path crates/omnora-native/Cargo.toml --out dist-native
+python -m pip install --no-deps --find-links dist-native omnora-native
+PYTHONPATH=src python -m pytest -q tests/test_native_fallback.py tests/test_native_extension.py
+python benchmarks/benchmark_native_markers.py --size-mib 8 --iterations 15
+python benchmarks/benchmark_native_source.py --size-mib 8 --iterations 15
+```
+
+See [`crates/omnora-native/README.md`](../../crates/omnora-native/README.md) for the native API contract and CI commands.
+
 ## Contribution workflow
 
 1. Start from an up-to-date `main`.

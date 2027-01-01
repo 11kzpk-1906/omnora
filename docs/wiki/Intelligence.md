@@ -6,7 +6,7 @@ OMNORA's current intelligence features are local analysis tools. They aim to sur
 
 ### Source inventory
 
-Counts supported source files, lines, blank lines, TODO/FIXME markers, and file extensions. Common generated/vendor folders and symlinks are skipped.
+Counts supported source files, lines, blank lines, TODO/FIXME markers, and file extensions. Common generated/vendor folders and symlinks are skipped. When the optional Rust accelerator is installed, ASCII files use its native summary; non-ASCII files and installations without the extension use the Python reference implementation with identical results.
 
 ### Python maintainability analysis
 

@@ -60,9 +60,9 @@ The desktop bridge communicates with a persistent Python process using a bounded
 
 ## Optional Rust accelerator (experimental)
 
-The native extension lives in `crates/omnora-native/` and uses PyO3. It currently targets ASCII TODO/FIXME marker counting for source inventory. Python remains the portable fallback and reference behavior; non-ASCII input uses Python to preserve Unicode semantics.
+The native extension lives in `crates/omnora-native/` and uses PyO3. It accelerates two ASCII byte-processing operations used by source inventory: combined line/blank-line/TODO/FIXME summaries and standalone TODO/FIXME marker counts. Non-ASCII input uses Python to preserve Unicode line-breaking, whitespace, and uppercasing semantics. The extension exposes `API_VERSION` and `__version__`, and `omnora doctor` reports whether acceleration is active.
 
-Build instructions and benchmark notes are in the root README.
+Python remains the portable fallback and reference behavior. Rust unit tests, Python parity/fallback tests, cross-platform CI, and informational benchmarks guard the contract. Build instructions and benchmark notes are in the root README and [`crates/omnora-native/README.md`](../../crates/omnora-native/README.md).
 
 ## Dependency philosophy
 
