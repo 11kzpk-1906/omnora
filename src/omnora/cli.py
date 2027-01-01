@@ -25,6 +25,7 @@ from omnora.intelligence.health import (
 from omnora.intelligence.inspector import inspect_project
 from omnora.intelligence.maintainability import analyze_python_project
 from omnora.intelligence.patterns import analyze_python_patterns, pattern_report_to_dict
+from omnora.intelligence.risk import assess_project_risk, risk_report_to_dict
 from omnora.intelligence.test_discovery import discover_python_tests
 from omnora.intelligence.test_results import parse_junit_report, result_report_to_dict
 from omnora.intelligence.tool_reports import (
@@ -532,6 +533,79 @@ def review_patterns(
     else:
         console.print("[green]No configured Python patterns were found.[/green]")
     console.print("[green]Static analysis complete. No modules were imported or executed.[/green]")
+
+
+@app.command("assess-risk")
+def assess_risk(
+    path: Path = typer.Argument(..., exists=True, file_okay=False, dir_okay=True, readable=True),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Assess explainable project risk signals without executing project code."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+
+    try:
+        report = assess_project_risk(path)
+    except (OSError, ValueError) as exc:
+        console.print(f"[red]Risk assessment failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        console.print(json.dumps(risk_report_to_dict(report), indent=2), markup=False)
+        return
+
+    summary = Table(title="OMNORA project risk assessment")
+    summary.add_column("Metric", style="cyan")
+    summary.add_column("Result", justify="right")
+    summary.add_row("Risk score (advisory)", f"{report.risk_score}/100")
+    summary.add_row("Risk level", report.risk_level)
+    summary.add_row("High-severity findings", str(report.high))
+    summary.add_row("Medium-severity findings", str(report.medium))
+    summary.add_row("Low-severity findings", str(report.low))
+    summary.add_row("Informational findings", str(report.info))
+    summary.add_row("Files skipped", str(report.files_skipped))
+    summary.add_row("Syntax errors", str(report.syntax_errors))
+    summary.add_row("Findings truncated", str(report.findings_truncated))
+    console.print(summary)
+
+    categories = Table(title="Risk by category")
+    categories.add_column("Category")
+    categories.add_column("Findings", justify="right")
+    categories.add_column("Points", justify="right")
+    for category in report.categories:
+        categories.add_row(
+            category.category, str(category.findings), str(category.score_points)
+        )
+    console.print(categories)
+
+    if report.findings:
+        details = Table(title="Risk findings (advisory, not proof of defects)")
+        details.add_column("Severity")
+        details.add_column("Rule")
+        details.add_column("Title")
+        details.add_column("Evidence")
+        details.add_column("Recommendation")
+        for finding in report.findings:
+            details.add_row(
+                finding.severity,
+                finding.rule_id,
+                finding.title,
+                finding.detail,
+                finding.recommendation,
+            )
+        console.print(details)
+    else:
+        console.print("[green]No configured risk signals were detected.[/green]")
+    console.print(
+        "[dim]Risk score is an advisory review priority (high=25, medium=10, low=3, "
+        "capped at 100), not proof of safety.[/dim]"
+    )
+    console.print(
+        "[green]Static analysis complete. No modules were imported or executed.[/green]"
+    )
 
 
 @app.command()

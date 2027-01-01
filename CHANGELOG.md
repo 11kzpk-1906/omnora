@@ -24,6 +24,9 @@ OMNORA is pre-alpha; APIs may change between releases.
 - Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph with cycle detection.
 - Conservative Python bug-prone pattern review, integrated into health reports.
+- Explainable project risk assessment (`omnora assess-risk`, `assess_project_risk`)
+  covering dependency manifest risks, configuration exposure, import cycles,
+  source patterns, test gaps, and analysis coverage with a transparent advisory score.
 - Preview-only workflow plans derived from project manifests (never executed).
 - Optional loopback-only Ollama explanations of aggregate health metrics.
 - Optional local FastAPI service (`omnora.api`) with read-only health and
