@@ -1,0 +1,68 @@
+# Desktop Application
+
+## Overview
+
+The desktop project is in `desktop/` and uses:
+
+- React
+- TypeScript
+- Vite
+- Tauri 2
+- Rust for the native host
+- pnpm for JavaScript package management
+
+The UI is intended to present local project information and analysis from OMNORA's Python engine.
+
+## Current implementation areas
+
+The repository currently includes frontend foundations for:
+
+- Dashboard and application shell.
+- Registered project listing and registration dialog.
+- Diagnostics visualization.
+- API connection/status integration.
+- Theme preferences (light, dark, and system).
+- Shared UI components and utility modules.
+- Tauri native host and Python bridge.
+
+The exact feature completeness can change; inspect the current source and CI before treating a screen as production-ready.
+
+## Python integration
+
+The desktop bridge is designed around a persistent Python child process, bounded JSON-lines messages, and Tauri IPC. This keeps Python as the primary application logic while allowing the desktop interface to request supported operations.
+
+The bridge is an evolving internal interface. Keep requests bounded, validate inputs at the boundary, and avoid exposing arbitrary command execution.
+
+## Development
+
+Use the package scripts defined in `desktop/package.json`; do not assume commands or script names without checking that file first.
+
+A typical frontend workflow is:
+
+```bash
+cd desktop
+pnpm install
+pnpm run
+```
+
+For native development, install the Tauri prerequisites for your operating system and use the scripts documented by the desktop package.
+
+## Build health
+
+The desktop frontend and native host have separate checks. A passing frontend build does not prove that the Tauri application packages successfully on every operating system.
+
+Before a desktop release, verify:
+
+- Frontend lint/type/build checks.
+- Rust formatting and native compilation.
+- Tauri icons and platform bundle resources.
+- Python sidecar startup and shutdown.
+- Desktop-to-Python request/response behavior.
+- Windows, macOS, and Linux packaging.
+
+## Design principles
+
+- Keep the interface focused on actionable engineering information.
+- Avoid adding dependencies without a clear product need.
+- Preserve keyboard accessibility and sensible empty/error/loading states.
+- Do not make cloud connectivity mandatory for local workflows.
