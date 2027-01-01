@@ -4,7 +4,31 @@
 
 OMNORA is an open-source, local-first engineering productivity toolkit for individual developers and technology teams. It aims to reduce avoidable engineering overhead through explainable, privacy-respecting developer intelligence.
 
-> OMNORA is in early development. Only features listed under **Current capabilities** are implemented. Roadmap items are plans, not release guarantees.
+> **Project stage:** Pre-alpha / early development. Features and limitations are documented explicitly; roadmap items are plans, not release guarantees.
+
+## Documentation
+
+Start with the [OMNORA Wiki](docs/wiki/Home.md).
+
+| Guide | Description |
+|---|---|
+| [Getting Started](docs/wiki/Getting-Started.md) | Install OMNORA and run it locally |
+| [Architecture](docs/wiki/Architecture.md) | Understand the core, persistence, API, and interfaces |
+| [CLI Reference](docs/wiki/CLI-Reference.md) | Explore available CLI commands |
+| [Intelligence](docs/wiki/Intelligence.md) | Learn about analysis and risk findings |
+| [Desktop Application](docs/wiki/Desktop.md) | Set up and understand the desktop app |
+| [Security & Privacy](docs/wiki/Security-and-Privacy.md) | Understand data handling and security boundaries |
+| [Development Guide](docs/wiki/Development.md) | Contribute, test, and extend OMNORA |
+| [Roadmap](docs/wiki/Roadmap.md) | Review current status and future priorities |
+
+## Project at a glance
+
+- **Python core:** CLI, bounded static analysis, diagnostics, and project intelligence.
+- **SQLite:** opt-in local persistence, project registration, and health snapshots.
+- **Desktop:** React + TypeScript frontend with a Tauri 2 native shell.
+- **Local API:** optional FastAPI service for browser-based development and supported integrations.
+- **Rust:** optional experimental native accelerator; Python remains the portable reference.
+- **Web dashboard:** separate Next.js foundation, still under development.
 
 ## Principles
 
@@ -254,20 +278,21 @@ Registration stores only a display name, canonical directory path, and creation 
 
 ```
 
-## Desktop dashboard
+## Desktop application
 
-The React + TypeScript app in [`desktop/`](desktop/) shows registered
-projects, diagnostic checks, and API connection status from the local
-Python API. It supports light, dark, and system themes.
+The React + TypeScript application in [`desktop/`](desktop/) provides the
+local project dashboard, diagnostics, and API connection status. It supports
+light, dark, and system themes. The native shell uses Tauri 2; the Python
+package remains the source of truth for analysis and persistence.
 
-Run the API (from the repository root, with the `api` extra installed):
+Install the API extra and start the local API from the repository root:
 
 ```bash
 python -m pip install -e ".[api]"
 python -m uvicorn omnora.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Then start the desktop app (Node.js 22+, pnpm 10):
+Then start the frontend (Node.js 22+, pnpm 10):
 
 ```bash
 cd desktop
@@ -276,10 +301,20 @@ pnpm install
 pnpm dev
 ```
 
-The dev server runs at <http://127.0.0.1:5173> and proxies `/api` requests
-to the local Python API on port 8000. Desktop changes are linted and built
-in CI by the Desktop CI workflows. See [`desktop/README.md`](desktop/README.md)
-for details.
+The Vite dev server runs at <http://127.0.0.1:5173> and proxies `/api`
+requests to the local Python API on port 8000.
+
+For the current native development scaffold, run the frontend and Tauri host
+in separate terminals. In the second terminal, run:
+
+```bash
+pnpm native:run
+```
+
+The Tauri shell is not yet a self-contained distributable; managed Python
+sidecar lifecycle and installer bundling remain follow-up work. See
+[`desktop/README.md`](desktop/README.md) for prerequisites, scripts,
+architecture, and security details.
 
 ## Current capabilities
 
@@ -318,6 +353,23 @@ phase, not a 1.0 stability guarantee.
 Rust will be considered only for measured performance bottlenecks behind
 narrow optional interfaces. Python remains the portable reference
 implementation.
+
+## Optional web dashboard
+
+A separate Next.js application is being developed in
+[`omnora-dashboard/`](omnora-dashboard/). It is an early foundation and is
+not required for the Python CLI or desktop application.
+
+To run its development server:
+
+```bash
+cd omnora-dashboard
+pnpm install
+pnpm dev
+```
+
+The dashboard is under active development; do not assume that all desktop or
+core capabilities are available through the web interface.
 
 ## Rust optimization stage
 
