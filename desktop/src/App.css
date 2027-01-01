@@ -274,8 +274,8 @@
     border-radius: var(--radius-lg);
     background: linear-gradient(
       115deg,
-      var(--brand-tint),
-      var(--surface) 70%
+      color-mix(in oklch, var(--brand) 10%, var(--surface)),
+      var(--surface) 65%
     );
     overflow: hidden;
   }
@@ -567,6 +567,15 @@
   .diag-warning {
     color: var(--warning);
     flex-shrink: 0;
+  }
+
+  .diag-badge {
+    margin-inline-start: var(--space-2);
+    vertical-align: 2px;
+  }
+
+  .diag-chart {
+    margin-block: var(--space-3) var(--space-1);
   }
 
   footer {

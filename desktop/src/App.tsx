@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react'
-import { api, type DashboardResponse } from './lib/api'
+import { useQuery } from '@tanstack/react-query'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { Badge } from './components/ui/badge'
+import { Button } from './components/ui/button'
+import { api } from './lib/api'
+import { useThemeStore } from './lib/theme-store'
+
+const DiagnosticsChart = lazy(() => import('./components/diagnostics-chart'))
 import {
   Activity,
   AlertTriangle,
@@ -19,8 +26,6 @@ import {
   Zap,
 } from 'lucide-react'
 import './App.css'
-
-type ThemePreference = 'system' | 'light' | 'dark'
 
 function greetingForHour(): string {
   const hour = new Date().getHours()
@@ -57,17 +62,33 @@ const navigation = [
 ]
 
 function App() {
-  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
-  const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting')
-  const [error, setError] = useState<string | null>(null)
-  const [theme, setTheme] = useState<ThemePreference>(() => {
-    try {
-      const stored = window.localStorage.getItem('omnora-theme')
-      return stored === 'light' || stored === 'dark' ? stored : 'system'
-    } catch {
-      return 'system'
-    }
+  const theme = useThemeStore((state) => state.theme)
+  const cycleTheme = useThemeStore((state) => state.cycleTheme)
+  const reduceMotion = useReducedMotion()
+
+  const healthQuery = useQuery({
+    queryKey: ['health'],
+    queryFn: api.health,
+    refetchInterval: 10_000,
   })
+  const dashboardQuery = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: api.dashboard,
+    refetchInterval: 10_000,
+  })
+
+  const dashboard = dashboardQuery.data ?? null
+  const connection =
+    healthQuery.isPending || dashboardQuery.isPending
+      ? 'connecting'
+      : healthQuery.isSuccess &&
+          healthQuery.data.status === 'healthy' &&
+          !dashboardQuery.isError
+        ? 'online'
+        : 'offline'
+  const error =
+    connection === 'offline' ? 'Unable to connect to the local OMNORA API.' : null
+
   const showSkeleton = useDelayedLoading(connection === 'connecting' && dashboard === null)
 
   useEffect(() => {
@@ -77,52 +98,14 @@ function App() {
     } else {
       root.dataset.theme = theme
     }
-    try {
-      if (theme === 'system') window.localStorage.removeItem('omnora-theme')
-      else window.localStorage.setItem('omnora-theme', theme)
-    } catch {
-      // Storage unavailable; theme still applies for this session.
-    }
   }, [theme])
 
-  const cycleTheme = () => {
-    setTheme((current) =>
-      current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system',
-    )
-  }
-
-useEffect(() => {
-  let active = true
-
-  const loadDashboard = async () => {
-    try {
-      const [health, data] = await Promise.all([
-        api.health(),
-        api.dashboard(),
-      ])
-
-      if (!active) return
-
-      setDashboard(data)
-      setConnection(health.status === 'healthy' ? 'online' : 'offline')
-      setError(null)
-    } catch {
-      if (!active) return
-
-      setConnection('offline')
-      setError('Unable to connect to the local OMNORA API.')
-    }
-  }
-
-  loadDashboard()
-
-  const interval = window.setInterval(loadDashboard, 10000)
-
-  return () => {
-    active = false
-    window.clearInterval(interval)
-  }
-}, [])
+  const motionProps = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 12 },
+        animate: { opacity: 1, y: 0 },
+      }
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
   const statusMessage =
     connection === 'connecting'
@@ -179,18 +162,18 @@ useEffect(() => {
               <span aria-hidden="true" />{' '}
               {connection === 'online' ? 'API CONNECTED' : connection === 'offline' ? 'API OFFLINE' : 'CONNECTING'}
             </span>
-            <button
-              type="button"
-              className="icon-button"
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={cycleTheme}
               aria-label={`Theme: ${theme}. Activate to change theme.`}
               title={`Theme: ${theme}`}
             >
               <ThemeIcon size={19} aria-hidden="true" />
-            </button>
-            <button type="button" className="icon-button" aria-label="Help">
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Help">
               <CircleHelp size={19} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -204,10 +187,12 @@ useEffect(() => {
               <h1>{greetingForHour()}</h1>
               <p>Your systems, projects and diagnostics at a glance.</p>
             </div>
-            <button type="button" className="primary-button"><Zap size={16} aria-hidden="true" /> Run analysis</button>
+            <Button>
+              <Zap size={16} aria-hidden="true" /> Run analysis
+            </Button>
           </div>
 
-          <section className="welcome-card">
+          <motion.section className="welcome-card" {...motionProps}>
             <div>
               <div className="welcome-tag"><ShieldCheck size={15} /> LOCAL-FIRST INTELLIGENCE</div>
               <h2>Clarity over complexity.</h2>
@@ -215,7 +200,7 @@ useEffect(() => {
               <span className="welcome-note">YOUR DATA STAYS ON YOUR MACHINE.</span>
             </div>
             <div className="welcome-graphic"><Gauge size={100} strokeWidth={0.8} /></div>
-          </section>
+          </motion.section>
 
           <div className="section-heading">
             <h3>System overview</h3>
@@ -232,31 +217,31 @@ useEffect(() => {
               </>
             ) : (
               <>
-  <article className="stat-card">
+  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: 0 }}>
     <div className="stat-top"><span>PROJECTS</span><FolderKanban size={18} /></div>
     <strong>{dashboard?.projects ?? '—'}</strong>
     <p>Registered projects</p>
-  </article>
+  </motion.article>
 
-  <article className="stat-card">
+  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.06 }}>
     <div className="stat-top"><span>DIAGNOSTICS</span><Activity size={18} /></div>
     <strong>{dashboard ? dashboard.diagnostics.length : '—'}</strong>
     <p>Runtime checks reported</p>
-  </article>
+  </motion.article>
 
-  <article className="stat-card">
+  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.12 }}>
     <div className="stat-top"><span>ISSUES DETECTED</span><AlertTriangle size={18} /></div>
     <strong>{dashboard?.issues ?? '—'}</strong>
     <p>Detected project issues</p>
-  </article>
+  </motion.article>
 
-  <article className="stat-card">
+  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.18 }}>
     <div className="stat-top"><span>API STATUS</span><CheckCircle2 size={18} /></div>
     <strong className={`status-text ${connection}`}>
       {connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline' : 'Connecting'}
     </strong>
     <p>{error ?? 'Local Python backend'}</p>
-  </article>
+  </motion.article>
               </>
             )}
 </section>
@@ -298,24 +283,36 @@ useEffect(() => {
                 <div><h3>Diagnostics</h3><p>Runtime checks from the local API</p></div>
               </div>
               {dashboard && dashboard.diagnostics.length > 0 ? (
-                <ul className="diagnostic-list">
-                  {dashboard.diagnostics.map((item) => (
-                    <li key={item.name}>
-                      {item.status === 'ok' ? (
-                        <CheckCircle2 size={18} className="diag-ok" aria-hidden="true" />
-                      ) : (
-                        <AlertTriangle size={18} className="diag-warning" aria-hidden="true" />
-                      )}
-                      <div>
-                        <strong>
-                          {item.name}
-                          <span className="sr-only">: {item.status}</span>
-                        </strong>
-                        <span>{item.details}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <Suspense
+                    fallback={<div className="skeleton" style={{ blockSize: 132 }} aria-hidden="true" />}
+                  >
+                    <DiagnosticsChart diagnostics={dashboard.diagnostics} />
+                  </Suspense>
+                  <ul className="diagnostic-list">
+                    {dashboard.diagnostics.map((item) => (
+                      <li key={item.name}>
+                        {item.status === 'ok' ? (
+                          <CheckCircle2 size={18} className="diag-ok" aria-hidden="true" />
+                        ) : (
+                          <AlertTriangle size={18} className="diag-warning" aria-hidden="true" />
+                        )}
+                        <div>
+                          <strong>
+                            {item.name}{' '}
+                            <Badge
+                              variant={item.status === 'ok' ? 'success' : 'warning'}
+                              className="diag-badge"
+                            >
+                              {item.status}
+                            </Badge>
+                          </strong>
+                          <span>{item.details}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : (
                 <div className="empty-state">
                   <div className="empty-icon"><Activity size={22} aria-hidden="true" /></div>

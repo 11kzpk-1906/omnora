@@ -1,6 +1,6 @@
 # OMNORA Desktop
 
-Local-first desktop application for OMNORA. The existing dashboard is built with React 19, TypeScript, and Vite; the native desktop host uses Tauri 2 and Rust.
+Local-first desktop application for OMNORA. The dashboard is built with React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui-style primitives, Framer Motion, TanStack Query, Zustand (theme state), and Recharts (diagnostics chart); the native desktop host uses Tauri 2 and Rust.
 
 The UI talks only to the local Python API (`omnora.api`) on your machine.
 No account, telemetry, or cloud service is involved.
