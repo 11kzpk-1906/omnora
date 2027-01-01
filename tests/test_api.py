@@ -66,6 +66,39 @@ def test_dashboard_lists_registered_projects(client) -> None:
     assert health["database_initialized"] is True
 
 
+def test_register_project_endpoint(client) -> None:
+    test_client, tmp_path = client
+    uninitialized = test_client.post(
+        "/api/projects", json={"path": str(tmp_path)}
+    )
+    assert uninitialized.status_code == 409
+
+    database = Database(tmp_path / "data" / "omnora.sqlite3")
+    database.initialize()
+    project = tmp_path / "sample"
+    project.mkdir()
+
+    created = test_client.post(
+        "/api/projects", json={"path": str(project), "name": "Sample"}
+    )
+    assert created.status_code == 201
+    payload = created.json()
+    assert payload["id"] == 1
+    assert payload["name"] == "Sample"
+    assert payload["path"] == str(project.resolve())
+
+    duplicate = test_client.post("/api/projects", json={"path": str(project)})
+    assert duplicate.status_code == 409
+
+    missing = test_client.post(
+        "/api/projects", json={"path": str(tmp_path / "missing")}
+    )
+    assert missing.status_code == 400
+
+    listed = test_client.get("/api/dashboard").json()
+    assert listed["projects"] == 1
+
+
 def test_dashboard_degrades_when_config_is_broken(client, monkeypatch) -> None:
     import omnora.api.app as api_app
 

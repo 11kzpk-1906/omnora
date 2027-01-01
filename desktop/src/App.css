@@ -552,7 +552,7 @@
     font-size: 12px;
   }
 
-  .diagnostic-list span {
+  .diagnostic-list .diag-details {
     display: block;
     margin-block-start: 3px;
     color: var(--text-muted);
@@ -576,6 +576,139 @@
 
   .diag-chart {
     margin-block: var(--space-3) var(--space-1);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  .projects-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .projects-table th,
+  .projects-table td {
+    padding: 10px 8px;
+    border-block-end: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .projects-table th {
+    color: var(--text-muted);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .projects-table td:nth-child(2) {
+    color: var(--text-muted);
+    max-inline-size: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+
+  .sort-button:hover {
+    color: var(--text);
+  }
+
+  .dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: oklch(0% 0 0 / 55%);
+    z-index: 40;
+  }
+
+  .dialog-content {
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    inline-size: min(92vw, 440px);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 24px 60px var(--shadow);
+    padding: 24px;
+    z-index: 41;
+  }
+
+  .dialog-title {
+    margin: 0 0 6px;
+    font-size: 17px;
+    letter-spacing: -0.3px;
+  }
+
+  .dialog-desc {
+    margin: 0 0 18px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .dialog-form {
+    display: grid;
+    gap: 14px;
+  }
+
+  .form-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-block-end: 6px;
+  }
+
+  .form-optional {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .form-field input {
+    inline-size: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .form-field input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  .form-error {
+    margin: 6px 0 0;
+    color: var(--danger);
+    font-size: 11px;
+  }
+
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-block-start: 4px;
   }
 
   footer {

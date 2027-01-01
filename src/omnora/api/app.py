@@ -3,8 +3,9 @@
 import sqlite3
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from omnora import __version__
 from omnora.core.config import load_config
@@ -20,7 +21,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
 
@@ -43,6 +44,13 @@ def _registered_projects() -> tuple[bool, list[dict[str, Any]]]:
         return True, projects
     except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return False, []
+
+
+class RegisterProjectRequest(BaseModel):
+    """Payload for registering an existing local project directory."""
+
+    path: str
+    name: str | None = None
 
 
 @app.get("/api/health")
@@ -73,4 +81,31 @@ def dashboard() -> dict[str, Any]:
         "diagnostics": diagnostics,
         "issues": issues,
         "system_status": "ready" if issues == 0 else "warning",
+    }
+
+
+@app.post("/api/projects", status_code=201)
+def register_project(request: RegisterProjectRequest) -> dict[str, Any]:
+    """Register an existing directory without scanning or modifying it."""
+    try:
+        database = Database(load_config().database_path)
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if database.schema_version() < 3:
+        raise HTTPException(
+            status_code=409,
+            detail="Local database is not initialized; run 'omnora init' first.",
+        )
+    try:
+        project = database.register_project(request.path, name=request.name)
+    except ValueError as exc:
+        status_code = 409 if "already registered" in str(exc) else 400
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "id": project.project_id,
+        "name": project.name,
+        "path": project.project_path,
+        "created_at": project.created_at,
     }

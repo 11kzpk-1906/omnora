@@ -1,15 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
+import { flexRender, type SortingState } from '@tanstack/react-table'
+import {
+  getCoreRowModel,
+  getSortedRowModel,
+  useLegacyTable,
+} from '@tanstack/react-table/legacy'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Suspense, lazy, useEffect, useState } from 'react'
+import { RegisterProjectDialog } from './components/register-project-dialog'
 import { Badge } from './components/ui/badge'
 import { Button } from './components/ui/button'
-import { api } from './lib/api'
+import { api, type RegisteredProject } from './lib/api'
 import { useThemeStore } from './lib/theme-store'
 
 const DiagnosticsChart = lazy(() => import('./components/diagnostics-chart'))
 import {
   Activity,
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   CheckCircle2,
   CircleHelp,
@@ -19,6 +29,7 @@ import {
   LayoutDashboard,
   Monitor,
   Moon,
+  Plus,
   Settings,
   ShieldCheck,
   Sun,
@@ -52,6 +63,84 @@ function StatCardSkeleton() {
       <div className="skeleton skeleton-value" />
       <div className="skeleton skeleton-label" />
     </article>
+  )
+}
+
+function ProjectsTable({ projects }: { projects: RegisteredProject[] }) {
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }])
+  const table = useLegacyTable({
+    data: projects,
+    columns: [
+      { accessorKey: 'name', header: 'Name' },
+      { accessorKey: 'path', header: 'Path' },
+      {
+        accessorKey: 'created_at',
+        header: 'Registered',
+        cell: (info) => {
+          const value = String(info.getValue())
+          const date = new Date(value)
+          return Number.isNaN(date.getTime())
+            ? value
+            : date.toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })
+        },
+      },
+    ],
+    state: { sorting },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  })
+
+  return (
+    <div className="table-scroll">
+      <table className="projects-table">
+        <thead>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <tr key={headerGroup.id}>
+              {headerGroup.headers.map((header) => {
+                const sorted = header.column.getIsSorted()
+                return (
+                  <th
+                    key={header.id}
+                    aria-sort={
+                      sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="sort-button"
+                      onClick={header.column.getToggleSortingHandler()}
+                    >
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      {sorted === 'asc' ? (
+                        <ArrowUp size={12} aria-hidden="true" />
+                      ) : sorted === 'desc' ? (
+                        <ArrowDown size={12} aria-hidden="true" />
+                      ) : (
+                        <ArrowUpDown size={12} aria-hidden="true" />
+                      )}
+                    </button>
+                  </th>
+                )
+              })}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -90,6 +179,7 @@ function App() {
     connection === 'offline' ? 'Unable to connect to the local OMNORA API.' : null
 
   const showSkeleton = useDelayedLoading(connection === 'connecting' && dashboard === null)
+  const [registerOpen, setRegisterOpen] = useState(false)
 
   useEffect(() => {
     const root = document.documentElement
@@ -250,20 +340,12 @@ function App() {
             <article className="panel">
               <div className="panel-heading">
                 <div><h3>Registered projects</h3><p>Local OMNORA registry</p></div>
-                <button className="text-button">View all <ArrowUpRight size={15} /></button>
+                <Button variant="ghost" size="sm" onClick={() => setRegisterOpen(true)}>
+                  <Plus size={14} aria-hidden="true" /> Add project
+                </Button>
               </div>
               {dashboard && dashboard.registered_projects.length > 0 ? (
-                <ul className="project-list">
-                  {dashboard.registered_projects.map((project) => (
-                    <li key={project.id}>
-                      <div className="action-icon"><FolderKanban size={18} /></div>
-                      <div>
-                        <strong>{project.name}</strong>
-                        <span>{project.path}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <ProjectsTable projects={dashboard.registered_projects} />
               ) : (
                 <div className="empty-state">
                   <div className="empty-icon"><Activity size={22} /></div>
@@ -307,7 +389,7 @@ function App() {
                               {item.status}
                             </Badge>
                           </strong>
-                          <span>{item.details}</span>
+                          <span className="diag-details">{item.details}</span>
                         </div>
                       </li>
                     ))}
@@ -330,7 +412,11 @@ function App() {
               <div className="panel-heading">
                 <div><h3>Quick actions</h3><p>Get started with OMNORA</p></div>
               </div>
-              <button type="button" className="action-row">
+              <button
+                type="button"
+                className="action-row"
+                onClick={() => setRegisterOpen(true)}
+              >
                 <div className="action-icon"><FolderKanban size={18} /></div>
                 <div><strong>Add a project</strong><span>Register a local project</span></div>
                 <ArrowUpRight size={16} />
@@ -347,6 +433,7 @@ function App() {
           <footer>OMNORA <span>•</span> LOCAL-FIRST BY DESIGN <span>•</span> DEVELOPMENT BUILD</footer>
         </div>
       </section>
+      <RegisterProjectDialog open={registerOpen} onOpenChange={setRegisterOpen} />
     </main>
   )
 }
