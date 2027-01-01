@@ -32,12 +32,14 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
 | `Database.list_activity_events` | List recent local activity events, optionally filtered by type |
 | `Database.integrity_check` | Run SQLite integrity and foreign-key checks |
 | `Database.backup` | Write a verified SQLite backup to an explicit destination |
+| `Database.restore_backup` | Verify, migrate, and atomically restore a SQLite backup |
+| `Database.prune_history` | Preview or apply explicit snapshot and activity retention rules |
 | `Database.export_data` | Write a bounded JSON export of registrations, snapshots, and activity |
 | `Database.import_data` | Validate and transactionally merge a JSON export, skipping duplicates |
 
 Core report dataclasses (`ActivityEvent`, `IntegrityReport`, `BackupReport`,
-`ExportReport`, `ImportReport`, and `RegisteredProject`) are exported from
-`omnora.core`.
+`PruneReport`, `RestoreReport`, `ExportReport`, `ImportReport`, and
+`RegisteredProject`) are exported from `omnora.core`.
 
 ## Behavioral guarantees
 
@@ -60,7 +62,10 @@ Core report dataclasses (`ActivityEvent`, `IntegrityReport`, `BackupReport`,
   file and pass SQLite integrity and foreign-key checks before replacing an explicit
   destination. JSON exports are capped at 50 MB; imports read at most 50 MB, validate all
   records before merging in one transaction, and skip existing records. Backup and export
-  destinations must be explicit file paths that differ from the live database.
+  destinations must be explicit file paths that differ from the live database. Restores
+  validate a bounded source copy before replacing the store and preserve the previous store
+  by default. Retention pruning is preview-only unless explicitly applied; count-based
+  keep rules and age cutoffs each mark matching records for removal.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Project risk assessment combines bounded source analysis with root-level
   `pyproject.toml` and `requirements*.txt` inspection. Manifests are capped at 1 MB

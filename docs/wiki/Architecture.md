@@ -50,7 +50,7 @@ Python is the reference implementation. Native code must remain optional and pre
 
 ## Persistence
 
-OMNORA uses SQLite for explicit local persistence (current schema version 4), including project registrations, health snapshots, and local activity events. Database initialization is an explicit user action. The store also supports integrity checks, verified local backups, and bounded JSON export/import with duplicate-aware merging. The database is not a cloud service and is not automatically synchronized.
+OMNORA uses SQLite for explicit local persistence (current schema version 4), including project registrations, health snapshots, and local activity events. Database initialization is an explicit user action. The store also supports integrity checks, verified local backups and restores, previewable retention pruning, and bounded JSON export/import with duplicate-aware merging. The database is not a cloud service and is not automatically synchronized.
 
 ## API and desktop integration
 

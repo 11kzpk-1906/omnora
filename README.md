@@ -288,11 +288,14 @@ omnora integrity --format json
 omnora activity --limit 20
 omnora activity --type snapshot.saved --format json
 omnora backup ./backups/omnora.sqlite3
+omnora restore-backup ./backups/omnora.sqlite3
+omnora prune --keep-snapshots 20 --keep-activity 500
+omnora prune --older-than-days 90 --apply
 omnora export-data ./backups/omnora-export.json
 omnora import-data ./backups/omnora-export.json
 ```
 
-`integrity` runs SQLite integrity and foreign-key checks and exits non-zero when issues are reported. `backup` creates a verified SQLite copy and requires `--overwrite` to replace an existing file. `export-data` writes a bounded (50 MB) JSON bundle containing registrations, snapshots, and activity; review exports before sharing because they include local paths and report contents. `import-data` validates a bundle before merging it in a transaction and skips records that already exist. `activity` shows recent local events such as registrations, snapshots, backups, exports, and imports. None of these commands uses the network.
+`integrity` runs SQLite integrity and foreign-key checks and exits non-zero when issues are reported. `backup` creates a verified SQLite copy and requires `--overwrite` to replace an existing file. `restore-backup` verifies the backup before atomically replacing the local store, migrates older backup schemas, and preserves the previous store as a timestamped pre-restore copy unless `--no-pre-restore-backup` is passed. `prune` previews retention rules by default; pass `--apply` to delete matching history. `--keep-snapshots` matches snapshots beyond the newest N per project, `--keep-activity` matches activity beyond the newest N overall, and `--older-than-days` matches older records; a record matched by any supplied rule is removed. `export-data` writes a bounded (50 MB) JSON bundle containing registrations, snapshots, and activity; review exports before sharing because they include local paths and report contents. `import-data` validates a bundle before merging it in a transaction and skips records that already exist. `activity` shows recent local events such as registrations, snapshots, backups, restores, prunes, exports, and imports. None of these commands uses the network.
 
 
 ## Desktop application

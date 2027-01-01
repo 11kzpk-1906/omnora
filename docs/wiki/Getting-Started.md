@@ -60,10 +60,12 @@ Optional local store maintenance:
 omnora integrity
 omnora activity
 omnora backup ./omnora-backup.sqlite3
+omnora restore-backup ./omnora-backup.sqlite3
+omnora prune --keep-snapshots 20 --keep-activity 500
 omnora export-data ./omnora-export.json
 ```
 
-Use explicit paths, review exports before sharing, and pass `--overwrite` only when you intend to replace an existing backup or export file.
+Use explicit paths, review exports before sharing, and pass `--overwrite` only when you intend to replace an existing backup or export file. `prune` previews unless `--apply` is passed, and `restore-backup` preserves the current local store in a timestamped pre-restore copy by default.
 
 ## Analyze a project
 

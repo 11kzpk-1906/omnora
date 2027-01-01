@@ -896,6 +896,159 @@ def import_data(
     )
 
 
+@app.command()
+def prune(
+    keep_snapshots: int | None = typer.Option(
+        None,
+        "--keep-snapshots",
+        min=1,
+        max=100_000,
+        help="Keep the newest N snapshots per project path.",
+    ),
+    keep_activity: int | None = typer.Option(
+        None,
+        "--keep-activity",
+        min=0,
+        max=100_000,
+        help="Keep the newest N activity events overall.",
+    ),
+    older_than_days: int | None = typer.Option(
+        None,
+        "--older-than-days",
+        min=1,
+        max=36_500,
+        help="Match snapshots and activity older than this many days.",
+    ),
+    apply: bool = typer.Option(
+        False,
+        "--apply",
+        help="Delete matching records; without this flag only preview counts.",
+    ),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Preview or apply retention rules for local snapshots and activity."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    database = Database(load_config().database_path)
+    try:
+        report = database.prune_history(
+            keep_snapshots=keep_snapshots,
+            keep_activity=keep_activity,
+            older_than_days=older_than_days,
+            dry_run=not apply,
+        )
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Prune failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = {
+            "dry_run": report.dry_run,
+            "cutoff": report.cutoff,
+            "snapshots_removed": report.snapshots_removed,
+            "snapshots_remaining": report.snapshots_remaining,
+            "activity_events_removed": report.activity_events_removed,
+            "activity_events_remaining": report.activity_events_remaining,
+        }
+        console.print(
+            json.dumps(payload, indent=2, sort_keys=True),
+            markup=False,
+            soft_wrap=True,
+        )
+        return
+
+    if report.dry_run:
+        console.print("[yellow]Prune preview - no changes made.[/yellow]")
+    else:
+        console.print("[green]Local history pruned.[/green]")
+    table = Table(title="OMNORA local store retention")
+    table.add_column("Rule result", style="cyan")
+    table.add_column("Value")
+    table.add_row("Older-than cutoff", report.cutoff or "not set")
+    table.add_row(
+        "Snapshots",
+        f"{report.snapshots_removed} removed, "
+        f"{report.snapshots_remaining} remaining",
+    )
+    table.add_row(
+        "Activity events",
+        f"{report.activity_events_removed} removed, "
+        f"{report.activity_events_remaining} remaining",
+    )
+    console.print(table)
+    if report.dry_run:
+        console.print("[dim]Re-run with --apply to delete matching records.[/dim]")
+
+
+@app.command("restore-backup")
+def restore_backup(
+    source: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Verified local SQLite backup to restore.",
+    ),
+    no_pre_restore_backup: bool = typer.Option(
+        False,
+        "--no-pre-restore-backup",
+        help="Skip preserving the current local store before replacing it.",
+    ),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Restore the local store from a verified SQLite backup."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    database = Database(load_config().database_path)
+    try:
+        report = database.restore_backup(
+            source,
+            pre_restore_backup=not no_pre_restore_backup,
+        )
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Restore failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = {
+            "source": str(report.source),
+            "destination": str(report.destination),
+            "pre_restore_backup": (
+                str(report.pre_restore_backup)
+                if report.pre_restore_backup is not None
+                else None
+            ),
+            "schema_version": report.schema_version,
+            "size_bytes": report.size_bytes,
+            "restored_at": report.restored_at,
+        }
+        console.print(
+            json.dumps(payload, indent=2, sort_keys=True),
+            markup=False,
+            soft_wrap=True,
+        )
+        return
+
+    console.print(f"[green]Local store restored:[/green] {report.destination}")
+    console.print(f"Source: {report.source}")
+    console.print(
+        f"Schema version: {report.schema_version}; size: {report.size_bytes} bytes"
+    )
+    if report.pre_restore_backup is None:
+        console.print("[dim]No pre-restore backup was created.[/dim]")
+    else:
+        console.print(
+            f"[yellow]Previous local store preserved:[/yellow] {report.pre_restore_backup}"
+        )
+
+
 @app.command("lint-results")
 def lint_results(
     path: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),

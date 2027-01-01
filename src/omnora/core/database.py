@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 SCHEMA_VERSION = 4
 MAX_SNAPSHOT_JSON_BYTES = 10_000_000
 MAX_SNAPSHOT_HISTORY_BYTES = 50_000_000
 MAX_EXPORT_BYTES = 50_000_000
+MAX_RESTORE_BYTES = 512 * 1024 * 1024
+MAX_RETENTION_RECORDS = 100_000
+MAX_RETENTION_DAYS = 36_500
 MAX_IMPORTED_NAME_LENGTH = 1_000
 MAX_IMPORTED_PATH_LENGTH = 4_096
 MAX_INTEGRITY_MESSAGES = 100
@@ -26,7 +30,6 @@ EXPORT_FORMAT_VERSION = 1
 @dataclass(frozen=True, slots=True)
 class ProjectSnapshot:
     """A saved local project-health report."""
-
     snapshot_id: int
     project_path: str
     created_at: str
@@ -36,7 +39,6 @@ class ProjectSnapshot:
 @dataclass(frozen=True, slots=True)
 class RegisteredProject:
     """Metadata for a project registered in the local OMNORA installation."""
-
     project_id: int
     name: str
     project_path: str
@@ -100,6 +102,30 @@ class ImportReport:
     project_snapshots_skipped: int
     activity_events_added: int
     activity_events_skipped: int
+
+
+@dataclass(frozen=True, slots=True)
+class PruneReport:
+    """Preview or result of trimming local snapshots and activity records."""
+
+    dry_run: bool
+    cutoff: str | None
+    snapshots_removed: int
+    snapshots_remaining: int
+    activity_events_removed: int
+    activity_events_remaining: int
+
+
+@dataclass(frozen=True, slots=True)
+class RestoreReport:
+    """Result of replacing the local store with a verified backup."""
+
+    source: Path
+    destination: Path
+    pre_restore_backup: Path | None
+    schema_version: int
+    size_bytes: int
+    restored_at: str
 
 
 def _validate_snapshot_report(report_json: object) -> str:
@@ -198,6 +224,118 @@ def _prepare_destination(
             f"{label} destination already exists; pass overwrite=True to replace it."
         )
     return selected
+
+
+def _validate_sqlite_store(path: Path, *, description: str) -> int:
+    """Verify that a SQLite file is a supported, healthy OMNORA store."""
+    try:
+        with closing(sqlite3.connect(path)) as connection:
+            raw_messages = [
+                str(row[0])
+                for row in connection.execute(
+                    f"PRAGMA integrity_check({MAX_INTEGRITY_MESSAGES})"
+                ).fetchall()
+            ]
+            foreign_key_rows = connection.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchmany(MAX_INTEGRITY_MESSAGES)
+            version_row = connection.execute(
+                "SELECT value FROM omnora_metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            schema_version = int(version_row[0]) if version_row else 0
+            tables = {
+                str(row[0])
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+    except (sqlite3.DatabaseError, TypeError, ValueError) as exc:
+        raise ValueError(f"{description} is not a valid SQLite OMNORA database.") from exc
+
+    if schema_version < 1:
+        raise ValueError(f"{description} is not an initialized OMNORA database.")
+    if schema_version > SCHEMA_VERSION:
+        raise ValueError(
+            f"{description} uses schema version {schema_version}, newer than supported "
+            f"schema {SCHEMA_VERSION}; upgrade OMNORA first."
+        )
+    if raw_messages != ["ok"] or foreign_key_rows:
+        detail = "; ".join(raw_messages) if raw_messages != ["ok"] else "ok"
+        if foreign_key_rows:
+            detail = f"{detail}; {len(foreign_key_rows)} foreign key violation(s)"
+        raise ValueError(f"{description} failed integrity verification: {detail}")
+
+    required_tables = {"omnora_metadata", "activity_events"}
+    if schema_version >= 2:
+        required_tables.add("project_snapshots")
+    if schema_version >= 3:
+        required_tables.add("registered_projects")
+    missing_tables = sorted(required_tables - tables)
+    if missing_tables:
+        raise ValueError(
+            f"{description} is missing required tables: {', '.join(missing_tables)}."
+        )
+    return schema_version
+
+
+def _copy_restore_source(source: Path, destination_directory: Path) -> Path:
+    """Copy a restore source into a bounded temporary file beside the store."""
+    descriptor, temp_name = tempfile.mkstemp(
+        prefix=f".{source.name}.restore-",
+        suffix=".tmp",
+        dir=destination_directory,
+    )
+    os.close(descriptor)
+    temp_path = Path(temp_name)
+    try:
+        with source.open("rb") as source_stream, temp_path.open("wb") as target_stream:
+            remaining = MAX_RESTORE_BYTES + 1
+            while True:
+                chunk = source_stream.read(min(1_048_576, remaining))
+                if not chunk:
+                    break
+                target_stream.write(chunk)
+                remaining -= len(chunk)
+                if remaining <= 0:
+                    raise ValueError(
+                        f"Restore source exceeds the {MAX_RESTORE_BYTES}-byte size limit."
+                    )
+        if os.name != "nt":
+            os.chmod(temp_path, 0o600)
+        return temp_path
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+def _create_pre_restore_copy(database_path: Path) -> Path:
+    """Preserve the current local store before replacing it."""
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    candidate = database_path.with_name(
+        f"{database_path.name}.pre-restore-{timestamp}.bak"
+    )
+    counter = 1
+    while candidate.exists():
+        candidate = database_path.with_name(
+            f"{database_path.name}.pre-restore-{timestamp}-{counter}.bak"
+        )
+        counter += 1
+    descriptor, temp_name = tempfile.mkstemp(
+        prefix=f".{candidate.name}.",
+        suffix=".tmp",
+        dir=database_path.parent,
+    )
+    os.close(descriptor)
+    temp_path = Path(temp_name)
+    try:
+        shutil.copyfile(database_path, temp_path)
+        if os.name != "nt":
+            os.chmod(temp_path, 0o600)
+        os.replace(temp_path, candidate)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+    return candidate
 
 
 def _write_atomic(destination: Path, data: bytes, *, overwrite: bool) -> None:
@@ -1025,3 +1163,235 @@ class Database:
             activity_events_added=events_added,
             activity_events_skipped=events_skipped,
         )
+
+    def prune_history(
+        self,
+        *,
+        keep_snapshots: int | None = None,
+        keep_activity: int | None = None,
+        older_than_days: int | None = None,
+        dry_run: bool = True,
+    ) -> PruneReport:
+        """Preview or trim snapshots and activity using explicit retention rules.
+
+        Each supplied rule marks matching records for removal:
+        ``older_than_days`` matches snapshots and activity events older than
+        the cutoff, ``keep_snapshots`` matches snapshots beyond the newest N
+        per project path, and ``keep_activity`` matches activity events beyond
+        the newest N overall.
+        """
+        if not isinstance(dry_run, bool):
+            raise ValueError("dry_run must be a boolean.")
+        if keep_snapshots is not None and (
+            isinstance(keep_snapshots, bool)
+            or not 1 <= keep_snapshots <= MAX_RETENTION_RECORDS
+        ):
+            raise ValueError(
+                f"keep_snapshots must be between 1 and {MAX_RETENTION_RECORDS}."
+            )
+        if keep_activity is not None and (
+            isinstance(keep_activity, bool)
+            or not 0 <= keep_activity <= MAX_RETENTION_RECORDS
+        ):
+            raise ValueError(
+                f"keep_activity must be between 0 and {MAX_RETENTION_RECORDS}."
+            )
+        if older_than_days is not None and (
+            isinstance(older_than_days, bool)
+            or not 1 <= older_than_days <= MAX_RETENTION_DAYS
+        ):
+            raise ValueError(
+                f"older_than_days must be between 1 and {MAX_RETENTION_DAYS}."
+            )
+        if (
+            keep_snapshots is None
+            and keep_activity is None
+            and older_than_days is None
+        ):
+            raise ValueError("At least one retention rule is required.")
+        self._require_schema(2, "Local store retention")
+
+        cutoff = (
+            (datetime.now(UTC) - timedelta(days=older_than_days)).isoformat()
+            if older_than_days is not None
+            else None
+        )
+        with self._connection() as connection:
+            total_snapshots = int(
+                connection.execute(
+                    "SELECT COUNT(*) FROM project_snapshots"
+                ).fetchone()[0]
+            )
+            total_activity = int(
+                connection.execute(
+                    "SELECT COUNT(*) FROM activity_events"
+                ).fetchone()[0]
+            )
+
+            def apply_rule(
+                table: str,
+                conditions: list[str],
+                parameters: list[object],
+            ) -> int:
+                if not conditions:
+                    return 0
+                where = " AND ".join(conditions)
+                if dry_run:
+                    row = connection.execute(
+                        f"SELECT COUNT(*) FROM {table} WHERE {where}",
+                        parameters,
+                    ).fetchone()
+                    return int(row[0]) if row is not None else 0
+                cursor = connection.execute(
+                    f"DELETE FROM {table} WHERE {where}",
+                    parameters,
+                )
+                return max(int(cursor.rowcount), 0)
+
+            snapshot_conditions: list[str] = []
+            snapshot_parameters: list[object] = []
+            if cutoff is not None:
+                snapshot_conditions.append("created_at < ?")
+                snapshot_parameters.append(cutoff)
+            if keep_snapshots is not None:
+                snapshot_conditions.append(
+                    """
+                    id NOT IN (
+                        SELECT id FROM (
+                            SELECT id, ROW_NUMBER() OVER (
+                                PARTITION BY project_path ORDER BY id DESC
+                            ) AS snapshot_rank
+                            FROM project_snapshots
+                        ) WHERE snapshot_rank <= ?
+                    )
+                    """
+                )
+                snapshot_parameters.append(keep_snapshots)
+            snapshots_removed = apply_rule(
+                "project_snapshots",
+                snapshot_conditions,
+                snapshot_parameters,
+            )
+
+            activity_conditions: list[str] = []
+            activity_parameters: list[object] = []
+            if cutoff is not None:
+                activity_conditions.append("created_at < ?")
+                activity_parameters.append(cutoff)
+            if keep_activity is not None:
+                activity_conditions.append(
+                    """
+                    id NOT IN (
+                        SELECT id FROM activity_events
+                        ORDER BY id DESC LIMIT ?
+                    )
+                    """
+                )
+                activity_parameters.append(keep_activity)
+            activity_removed = apply_rule(
+                "activity_events",
+                activity_conditions,
+                activity_parameters,
+            )
+
+            if not dry_run and (snapshots_removed or activity_removed):
+                _record_activity(
+                    connection,
+                    "store.pruned",
+                    {
+                        "snapshots_removed": snapshots_removed,
+                        "activity_events_removed": activity_removed,
+                        "older_than_days": older_than_days,
+                    },
+                )
+
+            if dry_run:
+                snapshots_remaining = total_snapshots - snapshots_removed
+                activity_remaining = total_activity - activity_removed
+            else:
+                snapshots_remaining = int(
+                    connection.execute(
+                        "SELECT COUNT(*) FROM project_snapshots"
+                    ).fetchone()[0]
+                )
+                activity_remaining = int(
+                    connection.execute(
+                        "SELECT COUNT(*) FROM activity_events"
+                    ).fetchone()[0]
+                )
+
+        return PruneReport(
+            dry_run=dry_run,
+            cutoff=cutoff,
+            snapshots_removed=snapshots_removed,
+            snapshots_remaining=snapshots_remaining,
+            activity_events_removed=activity_removed,
+            activity_events_remaining=activity_remaining,
+        )
+
+    def restore_backup(
+        self,
+        source: Path | str,
+        *,
+        pre_restore_backup: bool = True,
+    ) -> RestoreReport:
+        """Replace the local store with a verified backup, migrating it if needed."""
+        if not isinstance(pre_restore_backup, bool):
+            raise ValueError("pre_restore_backup must be a boolean.")
+        selected = Path(source).expanduser()
+        if not selected.exists():
+            raise FileNotFoundError(f"Restore source does not exist: {selected}")
+        if not selected.is_file():
+            raise ValueError("Restore source must be a file.")
+        if self.path.exists() and _paths_identical(self.path, selected):
+            raise ValueError("Restore source must differ from the local database.")
+        source_size = selected.stat().st_size
+        if source_size > MAX_RESTORE_BYTES:
+            raise ValueError(
+                f"Restore source exceeds the {MAX_RESTORE_BYTES}-byte size limit."
+            )
+
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        temp_path = _copy_restore_source(selected, self.path.parent)
+        try:
+            restored_schema = _validate_sqlite_store(
+                temp_path,
+                description="Restore source",
+            )
+            Database(temp_path).initialize()
+            restored_schema = _validate_sqlite_store(
+                temp_path,
+                description="Restore source",
+            )
+            pre_restore_path: Path | None = None
+            if pre_restore_backup and self.path.exists():
+                pre_restore_path = _create_pre_restore_copy(self.path)
+            os.replace(temp_path, self.path)
+            for suffix in ("-wal", "-shm", "-journal"):
+                Path(f"{self.path}{suffix}").unlink(missing_ok=True)
+            if os.name != "nt":
+                os.chmod(self.path, 0o600)
+            with self._connection() as connection:
+                _record_activity(
+                    connection,
+                    "store.restored",
+                    {
+                        "schema_version": restored_schema,
+                        "pre_restore_backup": pre_restore_path is not None,
+                    },
+                )
+            restored_at = datetime.now(UTC).isoformat()
+            size_bytes = self.path.stat().st_size
+            return RestoreReport(
+                source=selected.resolve(),
+                destination=self.path.resolve(),
+                pre_restore_backup=(
+                    pre_restore_path.resolve() if pre_restore_path is not None else None
+                ),
+                schema_version=restored_schema,
+                size_bytes=size_bytes,
+                restored_at=restored_at,
+            )
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise

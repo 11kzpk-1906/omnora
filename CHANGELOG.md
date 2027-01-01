@@ -21,6 +21,11 @@ OMNORA is pre-alpha; APIs may change between releases.
   verified local backups (`omnora backup`), and bounded JSON export/import
   (`omnora export-data`, `omnora import-data`) with transactional duplicate-aware
   merging and explicit destination paths.
+- Local store lifecycle: previewable retention pruning (`omnora prune`) with
+  per-project snapshot keep limits, activity keep limits, and age cutoffs; and
+  verified restore workflows (`omnora restore-backup`) that migrate older
+  backups and preserve the previous store in a timestamped pre-restore copy by
+  default.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded, read-only source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate-code candidates.

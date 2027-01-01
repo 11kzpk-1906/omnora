@@ -41,6 +41,8 @@ def test_python_stage_commands_are_registered() -> None:
         "activity",
         "integrity",
         "backup",
+        "restore-backup",
+        "prune",
         "export-data",
         "import-data",
         "plan-checks",
@@ -78,6 +80,8 @@ def test_python_api_docs_name_each_entry_point() -> None:
         "list_activity_events",
         "integrity_check",
         "backup",
+        "restore_backup",
+        "prune_history",
         "export_data",
         "import_data",
     ):

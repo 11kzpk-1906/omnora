@@ -9,7 +9,9 @@ from omnora.core.database import (
     ImportReport,
     IntegrityReport,
     ProjectSnapshot,
+    PruneReport,
     RegisteredProject,
+    RestoreReport,
 )
 from omnora.core.events import Event, EventBus
 
@@ -24,6 +26,8 @@ __all__ = [
     "IntegrityReport",
     "OmnoraConfig",
     "ProjectSnapshot",
+    "PruneReport",
     "RegisteredProject",
+    "RestoreReport",
     "load_config",
 ]
