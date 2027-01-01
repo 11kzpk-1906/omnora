@@ -13,6 +13,7 @@ OMNORA is a local-first, modular engineering productivity toolkit. The Python pa
 - `core.diagnostics`: structured, read-only runtime checks.
 - `core.registry`: metadata-only module registration and API compatibility checks.
 - `intelligence.inspector`: explicit-path source inventory with strict size/count bounds, no execution, and no network access.
+- `intelligence.risk`: bounded project risk assessment combining dependency manifests, configuration exposure checks, source patterns, import cycles, test gaps, and analysis coverage into advisory findings with a transparent score.
 - Shared bounded binary reads for project source, manifests, and user-supplied reports; XML report ingestion rejects DTD/entity declarations.
 
 ## Code inspection contract

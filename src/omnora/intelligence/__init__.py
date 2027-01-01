@@ -32,6 +32,13 @@ from omnora.intelligence.patterns import (
     analyze_python_patterns,
     pattern_report_to_dict,
 )
+from omnora.intelligence.risk import (
+    ProjectRiskReport,
+    RiskCategorySummary,
+    RiskFinding,
+    assess_project_risk,
+    risk_report_to_dict,
+)
 from omnora.intelligence.test_discovery import (
     TestDiscoveryReport,
     TestFile,
@@ -72,7 +79,10 @@ __all__ = [
     "PatternFinding",
     "PatternReport",
     "ProjectHealthReport",
+    "ProjectRiskReport",
     "PythonAnalysisReport",
+    "RiskCategorySummary",
+    "RiskFinding",
     "TestDiscoveryReport",
     "TestFile",
     "TestResultReport",
@@ -86,6 +96,7 @@ __all__ = [
     "analyze_python_imports",
     "analyze_python_patterns",
     "analyze_python_project",
+    "assess_project_risk",
     "build_project_health_report",
     "discover_python_tests",
     "find_duplicate_python_code",
@@ -96,6 +107,7 @@ __all__ = [
     "project_health_to_sarif",
     "result_report_to_dict",
     "result_report_to_json",
+    "risk_report_to_dict",
     "coverage_report_to_dict",
     "parse_coverage_xml_report",
     "parse_ruff_json_report",

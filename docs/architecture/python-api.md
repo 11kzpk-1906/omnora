@@ -17,6 +17,8 @@ produce JSON-compatible dictionaries.
 | JUnit result ingestion | `parse_junit_report` |
 | Python import graph | `analyze_python_imports` |
 | Bug-prone pattern review | `analyze_python_patterns` |
+| Project risk assessment | `assess_project_risk` |
+| Risk report serialization | `risk_report_to_dict` |
 | Ruff JSON ingestion | `parse_ruff_json_report` |
 | Coverage XML ingestion | `parse_coverage_xml_report` |
 | Workflow preview | `build_workflow_plan` |
@@ -43,6 +45,11 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
   are capped at 50 MB total per request. On POSIX systems, the database file is
   created/restricted to owner-only permissions.
 - Findings are review prompts with evidence, not automatic proof of defects.
+- Project risk assessment combines bounded source analysis with root-level
+  `pyproject.toml` and `requirements*.txt` inspection. Manifests are capped at 1 MB
+  and 20 files, `.env` contents are never read, and the advisory risk score is a
+  documented weighted sum capped at 100 rather than proof of safety. No network
+  vulnerability lookup is performed.
 - Persistent snapshots stay in the local SQLite database.
 
 ## Optional native acceleration

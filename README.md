@@ -144,6 +144,23 @@ omnora dependency-graph ./path/to/project --format json
 Builds a static graph of resolvable local Python imports, reports module fan-in/fan-out, and highlights strongly connected import cycles. It does not import modules or execute project code. Dynamic imports and dependencies outside the selected project cannot be resolved reliably and are not represented as local edges.
 
 
+## Project risk assessment
+
+```bash
+omnora assess-risk ./path/to/project
+omnora assess-risk ./path/to/project --format json
+```
+
+Combines bounded source analysis with root-level dependency and configuration
+checks into explainable risk findings, actionable recommendations, and a
+transparent review-priority score. It currently covers unpinned or wildcard
+dependencies, insecure HTTP package sources, invalid or unreadable manifests,
+a root `.env` file that is not ignored by `.gitignore` (contents are never
+read), local import cycles, risky Python patterns, maintainability signals,
+missing Python tests, and incomplete analysis coverage. No network
+vulnerability lookup is performed, and the score is not a safety guarantee.
+
+
 ## Python test intelligence
 
 Discover pytest/unittest-style test files and definitions without importing modules or executing tests:
@@ -280,6 +297,7 @@ for details.
 - Local Ruff JSON and coverage XML report ingestion.
 - Static local Python import graph and cycle detection.
 - Conservative Python bug-prone pattern review, integrated into project health reports.
+- Explainable project risk assessment with transparent scoring and recommendations across dependency manifests, configuration exposure, import cycles, code patterns, test gaps, and analysis coverage.
 - Local Ruff/coverage ingestion, preview-only workflow plans, and optional loopback-only AI explanations.
 - Optional local FastAPI service (`omnora.api`, via the `api` extra) with read-only health and dashboard status endpoints, plus a React/TypeScript desktop dashboard in `desktop/` with light/dark/system themes.
 - Automated tests and GitHub Actions quality checks.
