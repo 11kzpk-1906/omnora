@@ -27,6 +27,18 @@ produce JSON-compatible dictionaries.
 SQLite persistence is exposed through `omnora.core.Database`. Project history requires
 an explicit `Database.initialize()` or the CLI command `omnora init`.
 
+| Local store method | Purpose |
+|---|---|
+| `Database.list_activity_events` | List recent local activity events, optionally filtered by type |
+| `Database.integrity_check` | Run SQLite integrity and foreign-key checks |
+| `Database.backup` | Write a verified SQLite backup to an explicit destination |
+| `Database.export_data` | Write a bounded JSON export of registrations, snapshots, and activity |
+| `Database.import_data` | Validate and transactionally merge a JSON export, skipping duplicates |
+
+Core report dataclasses (`ActivityEvent`, `IntegrityReport`, `BackupReport`,
+`ExportReport`, `ImportReport`, and `RegisteredProject`) are exported from
+`omnora.core`.
+
 ## Behavioral guarantees
 
 - Analysis functions require an explicit project path or report path.
@@ -44,6 +56,11 @@ an explicit `Database.initialize()` or the CLI command `omnora init`.
 - Saved SQLite snapshots must be JSON objects and are limited to 10 MB each. History reads
   are capped at 50 MB total per request. On POSIX systems, the database file is
   created/restricted to owner-only permissions.
+- Local store activity records JSON-object metadata payloads. Backups write to a temporary
+  file and pass SQLite integrity and foreign-key checks before replacing an explicit
+  destination. JSON exports are capped at 50 MB; imports read at most 50 MB, validate all
+  records before merging in one transaction, and skip existing records. Backup and export
+  destinations must be explicit file paths that differ from the live database.
 - Findings are review prompts with evidence, not automatic proof of defects.
 - Project risk assessment combines bounded source analysis with root-level
   `pyproject.toml` and `requirements*.txt` inspection. Manifests are capped at 1 MB

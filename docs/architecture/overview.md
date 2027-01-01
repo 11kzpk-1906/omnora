@@ -8,7 +8,10 @@ OMNORA is a local-first, modular engineering productivity toolkit. The Python pa
 
 - `core.config`: strict, size-bounded TOML settings and cross-platform user directories.
 - `core.logging`: configurable standard-library logging.
-- `core.database`: explicit SQLite initialization, schema migrations, owner-only POSIX database-file permissions, and bounded JSON snapshot storage.
+- `core.database`: explicit SQLite initialization, schema migrations (current
+  schema v4), owner-only POSIX database-file permissions, bounded JSON snapshot
+  storage, activity events, integrity/foreign-key checks, verified local
+  backups, and bounded JSON export/import with duplicate-aware merging.
 - `core.events`: typed synchronous in-process event dispatch.
 - `core.diagnostics`: structured, read-only runtime checks.
 - `core.registry`: metadata-only module registration and API compatibility checks.

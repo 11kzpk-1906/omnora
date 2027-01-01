@@ -28,6 +28,10 @@ Registration stores metadata such as a display name, canonical directory path, a
 
 Registration paths are validated to reject parent-directory segments before filesystem operations.
 
+## Local store maintenance
+
+Integrity checks, backups, and exports are explicit local operations. Backup and export destinations must be explicit file paths that differ from the live database. Backups are written to a temporary file, verified with SQLite integrity and foreign-key checks, and only then moved into place. JSON exports are limited to 50 MB and contain local metadata, project paths, snapshot reports, and activity; review them before sharing. Imports read at most 50 MB of UTF-8 JSON, validate every record before starting a transaction, and never execute imported content. Activity events contain JSON-object metadata payloads, not project source code.
+
 ## Optional AI
 
 Local AI explanations are opt-in and require an explicit model name. The documented health explanation workflow sends aggregate metrics to a loopback Ollama service, not source code, paths, credentials, or repository contents. Model output is not authoritative.

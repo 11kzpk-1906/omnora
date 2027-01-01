@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from omnora import __version__
@@ -703,6 +705,195 @@ def history(
         console.print("[dim]Changes are raw metric differences, not a quality score.[/dim]")
     else:
         console.print("[dim]Save another snapshot to compare project trends.[/dim]")
+
+
+@app.command()
+def activity(
+    limit: int = typer.Option(
+        20,
+        min=1,
+        max=1_000,
+        help="Number of recent local activity events to show.",
+    ),
+    event_type: str | None = typer.Option(
+        None,
+        "--type",
+        help="Filter by an exact local activity event type.",
+    ),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Show recent local store activity such as snapshots and maintenance."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    database = Database(load_config().database_path)
+    try:
+        events = database.list_activity_events(limit=limit, event_type=event_type)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Activity lookup failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = [
+            {
+                "id": item.event_id,
+                "event_type": item.event_type,
+                "created_at": item.created_at,
+                "payload": item.payload,
+            }
+            for item in events
+        ]
+        console.print(json.dumps(payload, indent=2, sort_keys=True), markup=False)
+        return
+
+    if not events:
+        console.print("[yellow]No local activity events found.[/yellow]")
+        return
+
+    table = Table(title="OMNORA local activity")
+    table.add_column("ID", justify="right")
+    table.add_column("Created (UTC)")
+    table.add_column("Event type")
+    table.add_column("Payload")
+    for item in events:
+        payload_text = json.dumps(item.payload, sort_keys=True, separators=(",", ":"))
+        table.add_row(
+            str(item.event_id),
+            item.created_at,
+            escape(item.event_type),
+            escape(payload_text),
+        )
+    console.print(table)
+
+
+@app.command()
+def integrity(
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text or json."
+    ),
+) -> None:
+    """Check SQLite integrity and foreign-key consistency of the local store."""
+    selected_format = output_format.lower()
+    if selected_format not in {"text", "json"}:
+        raise typer.BadParameter("Choose either 'text' or 'json'.")
+    database = Database(load_config().database_path)
+    try:
+        report = database.integrity_check()
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Integrity check failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if selected_format == "json":
+        payload = {
+            "ok": report.ok,
+            "schema_version": report.schema_version,
+            "messages": list(report.messages),
+            "foreign_key_violations": report.foreign_key_violations,
+            "size_bytes": report.size_bytes,
+        }
+        console.print(json.dumps(payload, indent=2, sort_keys=True), markup=False)
+    else:
+        style = "green" if report.ok else "red"
+        status = "ok" if report.ok else "issues found"
+        console.print(f"[{style}]Local store integrity: {status}[/{style}]")
+        table = Table(title="OMNORA local store integrity")
+        table.add_column("Check", style="cyan")
+        table.add_column("Result")
+        table.add_row("Schema version", str(report.schema_version))
+        table.add_row("Size (bytes)", str(report.size_bytes))
+        table.add_row("Foreign-key violations", str(report.foreign_key_violations))
+        table.add_row("Messages", "; ".join(report.messages) or "none")
+        console.print(table)
+    if not report.ok:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def backup(
+    destination: Path = typer.Argument(..., help="Explicit local backup file destination."),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace an existing destination file.",
+    ),
+) -> None:
+    """Create a verified local SQLite backup at an explicit destination."""
+    database = Database(load_config().database_path)
+    try:
+        report = database.backup(destination, overwrite=overwrite)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Backup failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Backup written:[/green] {report.destination}")
+    console.print(
+        f"Size: {report.size_bytes} bytes; schema version: {report.schema_version}"
+    )
+
+
+@app.command("export-data")
+def export_data(
+    destination: Path = typer.Argument(..., help="Explicit local JSON export file destination."),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace an existing destination file.",
+    ),
+) -> None:
+    """Export local registrations, snapshots, and activity to a bounded JSON file."""
+    database = Database(load_config().database_path)
+    try:
+        report = database.export_data(destination, overwrite=overwrite)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Export failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Local data exported:[/green] {report.destination}")
+    console.print(
+        f"Registered projects: {report.registered_projects}; "
+        f"snapshots: {report.project_snapshots}; "
+        f"activity events: {report.activity_events}; "
+        f"size: {report.size_bytes} bytes"
+    )
+    console.print(
+        "[dim]Review exports before sharing: they contain local metadata and report JSON.[/dim]"
+    )
+
+
+@app.command("import-data")
+def import_data(
+    source: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Explicit OMNORA JSON export file to merge.",
+    ),
+) -> None:
+    """Merge a bounded OMNORA JSON export into the initialized local store."""
+    database = Database(load_config().database_path)
+    try:
+        report = database.import_data(source)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        console.print(f"[red]Import failed:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Imported local data:[/green] {report.source}")
+    console.print(
+        "Registered projects: "
+        f"{report.registered_projects_added} added, "
+        f"{report.registered_projects_skipped} skipped"
+    )
+    console.print(
+        "Snapshots: "
+        f"{report.project_snapshots_added} added, "
+        f"{report.project_snapshots_skipped} skipped"
+    )
+    console.print(
+        "Activity events: "
+        f"{report.activity_events_added} added, "
+        f"{report.activity_events_skipped} skipped"
+    )
 
 
 @app.command("lint-results")

@@ -54,6 +54,17 @@ omnora init
 
 You do not need to initialize the database to run read-only analysis commands.
 
+Optional local store maintenance:
+
+```bash
+omnora integrity
+omnora activity
+omnora backup ./omnora-backup.sqlite3
+omnora export-data ./omnora-export.json
+```
+
+Use explicit paths, review exports before sharing, and pass `--overwrite` only when you intend to replace an existing backup or export file.
+
 ## Analyze a project
 
 Use an explicit path to a project you want to inspect:
