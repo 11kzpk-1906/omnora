@@ -1,7 +1,29 @@
 """Stable local-first foundations for OMNORA."""
 
 from omnora.core.config import OmnoraConfig, load_config
-from omnora.core.database import Database, ProjectSnapshot
+from omnora.core.database import (
+    ActivityEvent,
+    BackupReport,
+    Database,
+    ExportReport,
+    ImportReport,
+    IntegrityReport,
+    ProjectSnapshot,
+    RegisteredProject,
+)
 from omnora.core.events import Event, EventBus
 
-__all__ = ["Database", "ProjectSnapshot", "Event", "EventBus", "OmnoraConfig", "load_config"]
+__all__ = [
+    "ActivityEvent",
+    "BackupReport",
+    "Database",
+    "Event",
+    "EventBus",
+    "ExportReport",
+    "ImportReport",
+    "IntegrityReport",
+    "OmnoraConfig",
+    "ProjectSnapshot",
+    "RegisteredProject",
+    "load_config",
+]

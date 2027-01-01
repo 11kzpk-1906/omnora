@@ -79,6 +79,7 @@ The local SQLite database is created only by explicit initialization or
 write commands. On POSIX systems, OMNORA creates/restricts the database file
 to owner-only permissions. Saved project snapshots must be JSON objects and
 are limited to 10 MB each. History reads are capped at 50 MB total per request.
+Schema upgrades are applied only by `omnora init`; the current schema version is 4.
 
 ## Source inventory
 
@@ -276,7 +277,23 @@ omnora unregister-project 1
 
 Registration stores only a display name, canonical directory path, and creation timestamp. It does not scan, import, execute, modify, or upload project files. Unregistering removes only OMNORA's registration metadata; the project directory and its contents remain untouched. Duplicate canonical paths are rejected.
 
+
+## Local store maintenance
+
+Inspect and maintain the local SQLite store with explicit destination paths:
+
+```bash
+omnora integrity
+omnora integrity --format json
+omnora activity --limit 20
+omnora activity --type snapshot.saved --format json
+omnora backup ./backups/omnora.sqlite3
+omnora export-data ./backups/omnora-export.json
+omnora import-data ./backups/omnora-export.json
 ```
+
+`integrity` runs SQLite integrity and foreign-key checks and exits non-zero when issues are reported. `backup` creates a verified SQLite copy and requires `--overwrite` to replace an existing file. `export-data` writes a bounded (50 MB) JSON bundle containing registrations, snapshots, and activity; review exports before sharing because they include local paths and report contents. `import-data` validates a bundle before merging it in a transaction and skips records that already exist. `activity` shows recent local events such as registrations, snapshots, backups, exports, and imports. None of these commands uses the network.
+
 
 ## Desktop application
 
@@ -324,6 +341,7 @@ architecture, and security details.
 - Private POSIX SQLite database-file permissions and bounded JSON-object snapshots.
 - Shared bounded binary reads for source files, manifests, and local tool reports.
 - Local SQLite storage with explicit initialization, schema migration, project registration, and project-health snapshot history.
+- Local store maintenance with activity history, integrity checks, verified SQLite backups, and bounded JSON export/import.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate candidates.

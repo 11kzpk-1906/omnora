@@ -10,7 +10,7 @@ import pytest
 from omnora.core.database import Database
 
 
-def test_upgrades_existing_schema_v1_to_v3(tmp_path: Path) -> None:
+def test_upgrades_existing_schema_v1_to_v4(tmp_path: Path) -> None:
     database_path = tmp_path / "existing.db"
     with closing(sqlite3.connect(database_path)) as connection:
         with connection:
@@ -34,7 +34,7 @@ def test_upgrades_existing_schema_v1_to_v3(tmp_path: Path) -> None:
     database = Database(database_path)
     database.initialize()
 
-    assert database.schema_version() == 3
+    assert database.schema_version() == 4
     with closing(database.connect()) as connection:
         table = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -47,6 +47,12 @@ def test_upgrades_existing_schema_v1_to_v3(tmp_path: Path) -> None:
             "AND name = 'registered_projects'"
         ).fetchone()
     assert registered_table is not None
+    with closing(database.connect()) as connection:
+        activity_index = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'idx_activity_events_type_id'"
+        ).fetchone()
+    assert activity_index is not None
 
 
 def test_saves_and_lists_project_snapshots(tmp_path: Path) -> None:

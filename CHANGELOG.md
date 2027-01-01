@@ -16,6 +16,11 @@ OMNORA is pre-alpha; APIs may change between releases.
 - Validated TOML configuration and configurable logging.
 - Local SQLite store with explicit initialization, schema migration,
   project registration, and project-health snapshot history.
+- Local store maintenance: schema v4 activity-event index and history
+  (`omnora activity`), SQLite integrity/foreign-key checks (`omnora integrity`),
+  verified local backups (`omnora backup`), and bounded JSON export/import
+  (`omnora export-data`, `omnora import-data`) with transactional duplicate-aware
+  merging and explicit destination paths.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
 - Bounded, read-only source-tree inventory across common language extensions.
 - Python AST maintainability analysis and structural duplicate-code candidates.

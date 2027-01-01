@@ -16,13 +16,14 @@ This roadmap separates the current repository state from future direction. It is
 - Local SQLite project registration and snapshot history.
 - Optional local API and Ollama-based aggregate explanations.
 
-### Persistence — implemented foundation
+### Persistence - implemented foundation
 
 - Explicit SQLite initialization.
-- Schema migration support.
+- Schema migration support (current schema version 4).
 - Project metadata and health snapshot history.
+- Activity history, integrity checks, verified backups, and bounded JSON export/import.
 
-Further work may include more robust backup/restore, indexing, and data lifecycle tooling.
+Further work may include retention policies and dedicated restore workflows.
 
 ### Desktop — active development
 

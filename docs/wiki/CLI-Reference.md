@@ -85,6 +85,20 @@ omnora unregister-project 1
 
 Registration stores metadata (display name, canonical directory path, and timestamp). It does not scan or modify the registered directory. Unregistering removes OMNORA's metadata only.
 
+## Local store maintenance
+
+```bash
+omnora integrity
+omnora integrity --format json
+omnora activity --limit 20
+omnora activity --type snapshot.saved --format json
+omnora backup ./backups/omnora.sqlite3
+omnora export-data ./backups/omnora-export.json
+omnora import-data ./backups/omnora-export.json
+```
+
+`backup` and `export-data` refuse to replace an existing destination unless `--overwrite` is passed. Backups are verified before being moved into place. JSON exports are bounded to 50 MB and include registrations, snapshots, and activity; review them before sharing. Imports validate the entire bundle before a transactional, duplicate-skipping merge. All maintenance commands operate locally and never use the network.
+
 ## Output formats
 
 Where supported, commands offer text and JSON output. Health reports additionally support SARIF 2.1.0. Check each command's `--help` output for exact supported formats and options.
