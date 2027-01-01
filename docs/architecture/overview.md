@@ -15,13 +15,13 @@ OMNORA is a local-first, modular engineering productivity toolkit. The Python pa
 - `core.events`: typed synchronous in-process event dispatch.
 - `core.diagnostics`: structured, read-only runtime checks.
 - `core.registry`: metadata-only module registration and API compatibility checks.
-- `intelligence.inspector`: explicit-path source inventory with strict size/count bounds, no execution, and no network access.
+- `intelligence.inspector`: explicit-path source inventory with strict size/count bounds, no execution, and no network access. An optional PyO3 extension (`crates/omnora-native/`) accelerates ASCII line/blank-line/marker summaries; the Python implementation remains the reference and fallback.
 - `intelligence.risk`: bounded project risk assessment combining dependency manifests, configuration exposure checks, source patterns, import cycles, test gaps, and analysis coverage into advisory findings with a transparent score.
 - Shared bounded binary reads for project source, manifests, and user-supplied reports; XML report ingestion rejects DTD/entity declarations.
 
 ## Code inspection contract
 
-The inspector is deliberately conservative: it analyzes only supported text-source extensions, skips symlinks and common generated/vendor folders, and has configurable internal safety limits. It reports aggregate counts only. It does not execute project code, install dependencies, alter files, or upload content. More advanced analysis should be introduced as separate, explainable checks with user-visible scope.
+The inspector is deliberately conservative: it analyzes only supported text-source extensions, skips symlinks and common generated/vendor folders, and has configurable internal safety limits. It reports aggregate counts only. It does not execute project code, install dependencies, alter files, or upload content. Optional native acceleration applies only to ASCII byte summaries; Python preserves Unicode semantics and regression behavior. More advanced analysis should be introduced as separate, explainable checks with user-visible scope.
 
 ## Extension security boundary
 

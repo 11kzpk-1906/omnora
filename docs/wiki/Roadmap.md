@@ -35,12 +35,15 @@ Further work may include retention policies and dedicated restore workflows.
 
 Before calling the desktop production-ready, validate end-to-end integration and native builds on Windows, macOS, and Linux.
 
-### Rust — experimental
+### Rust - experimental stage implemented
 
-- Optional PyO3 extension.
-- Narrow source-inventory marker-counting accelerator.
-- Python fallback and correctness comparison.
-- Informational benchmark.
+- Optional versioned PyO3 extension.
+- ASCII source-inventory accelerator for lines, blank lines, and TODO/FIXME markers.
+- ASCII standalone marker-counting accelerator.
+- Python reference fallback for Unicode and when the extension is unavailable.
+- Diagnostics status reporting (`Native acceleration`).
+- Correctness/parity tests, informational benchmarks, and Linux/Windows/macOS Rust CI.
+- Profile representative workloads before extending native coverage to other hot paths.
 
 Rust is not a replacement for the Python core.
 
@@ -71,7 +74,8 @@ Rust is not a replacement for the Python core.
 - Document a stable extension contract before encouraging third-party plugins.
 
 ### 5. Measured native optimization
-- Profile real workloads first.
+- Experimental source-metrics stage is implemented and benchmarked.
+- Continue profiling real workloads before adding further native hot paths.
 - Optimize only proven bottlenecks.
 - Preserve Python fallback and behavioral parity.
 - Publish reproducible benchmarks.

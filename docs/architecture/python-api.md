@@ -72,10 +72,19 @@ Core report dataclasses (`ActivityEvent`, `IntegrityReport`, `BackupReport`,
 ## Optional native acceleration
 
 The experimental `omnora_native` PyO3 extension is not a required dependency
-and is not imported by the default installation unless it is available.
-Python remains the reference implementation. The first accelerator handles
-ASCII TODO/FIXME marker counting only; non-ASCII input falls back to Python so
-Unicode uppercasing semantics remain unchanged.
+and is imported only when available. Python remains the reference
+implementation. The extension currently accelerates two ASCII operations:
+
+- `summarize_ascii_source(bytes)` returns `(lines_total, blank_lines, todo,
+  fixme)` for the source inventory's combined byte scan.
+- `count_ascii_markers(bytes)` returns `(todo, fixme)` for standalone marker
+  counts.
+
+Non-ASCII input returns `None` from the native functions and falls back to
+Python so Unicode line-breaking, whitespace, and uppercasing semantics remain
+unchanged. The extension also exposes `API_VERSION` and `__version__`;
+`run_diagnostics` reports whether it is available, with the Python fallback
+always supported.
 
 Native changes must preserve the Python contract, remain optional across
 supported platforms, and include equivalence tests plus repeatable benchmarks.

@@ -9,9 +9,11 @@ on:
       - "crates/omnora-native/**"
       - "src/omnora/intelligence/_native.py"
       - "src/omnora/intelligence/inspector.py"
+      - "src/omnora/core/diagnostics.py"
       - "tests/test_native*.py"
       - "tests/test_inspector.py"
       - "benchmarks/benchmark_native_markers.py"
+      - "benchmarks/benchmark_native_source.py"
       - ".github/workflows/rust-native.yml"
   push:
     branches: [main]
@@ -21,9 +23,11 @@ on:
       - "crates/omnora-native/**"
       - "src/omnora/intelligence/_native.py"
       - "src/omnora/intelligence/inspector.py"
+      - "src/omnora/core/diagnostics.py"
       - "tests/test_native*.py"
       - "tests/test_inspector.py"
       - "benchmarks/benchmark_native_markers.py"
+      - "benchmarks/benchmark_native_source.py"
       - ".github/workflows/rust-native.yml"
   workflow_dispatch:
 
@@ -33,7 +37,11 @@ permissions:
 jobs:
   rust-native:
     name: Rust tests, Python contract, and benchmark
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Configure Git SHA-256 object format
         run: git config --global init.defaultObjectFormat sha256
@@ -43,6 +51,8 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -50,6 +60,7 @@ jobs:
           python-version: "3.14"
 
       - name: Check Rust formatting
+        if: runner.os == 'Linux'
         run: cargo fmt --all -- --check
 
       - name: Run Rust lint
@@ -66,10 +77,15 @@ jobs:
         run: maturin build --release --out ../../dist-native
 
       - name: Install optional extension
-        run: python -m pip install --no-deps dist-native/*.whl
+        run: python -m pip install --no-deps --find-links dist-native omnora-native
 
       - name: Test native and Python contract
-        run: PYTHONPATH=src python -m pytest -q tests/test_native_fallback.py tests/test_native_extension.py
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q tests/test_native_fallback.py tests/test_native_extension.py tests/test_inspector.py
 
-      - name: Run informational benchmark
-        run: python benchmarks/benchmark_native_markers.py --size-mib 4 --iterations 5
+      - name: Run informational benchmarks
+        if: runner.os == 'Linux'
+        run: |
+          python benchmarks/benchmark_native_markers.py --size-mib 4 --iterations 5
+          python benchmarks/benchmark_native_source.py --size-mib 4 --iterations 5

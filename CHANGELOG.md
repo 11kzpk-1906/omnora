@@ -37,6 +37,10 @@ OMNORA is pre-alpha; APIs may change between releases.
 - Optional local FastAPI service (`omnora.api`) with read-only health and
   dashboard status endpoints.
 - Optional Sentry monitoring, disabled unless `SENTRY_DSN` is configured.
+- Optional experimental Rust/PyO3 accelerator for ASCII source-inventory
+  summaries (lines, blank lines, TODO/FIXME markers) and marker counts, with
+  Python fallback, diagnostics status, parity tests, benchmarks, and
+  cross-platform Rust CI.
 
 ### Fixed
 

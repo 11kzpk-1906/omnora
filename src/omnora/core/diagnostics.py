@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from omnora import __version__
+from omnora.intelligence._native import native_status
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +27,7 @@ def run_diagnostics(data_dir: Path | None = None) -> list[DiagnosticResult]:
                          platform.python_version()),
         DiagnosticResult("Platform", "ok", f"{platform.system()} {platform.release()}"),
         DiagnosticResult("Architecture", "ok", platform.machine() or "unknown"),
+        DiagnosticResult("Native acceleration", "ok", native_status()),
         DiagnosticResult("Network", "ok", "No network access performed"),
     ]
     target = data_dir or Path.home()

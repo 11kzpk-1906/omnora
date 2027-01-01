@@ -27,7 +27,7 @@ Start with the [OMNORA Wiki](docs/wiki/Home.md).
 - **SQLite:** opt-in local persistence, project registration, and health snapshots.
 - **Desktop:** React + TypeScript frontend with a Tauri 2 native shell.
 - **Local API:** optional FastAPI service for browser-based development and supported integrations.
-- **Rust:** optional experimental native accelerator; Python remains the portable reference.
+- **Rust:** optional experimental native accelerators for source-inventory metrics; Python remains the portable reference.
 - **Web dashboard:** separate Next.js foundation, still under development.
 
 ## Principles
@@ -91,10 +91,13 @@ Reports supported source-file counts, lines, blank lines, TODO/FIXME markers, an
 
 ## Optional Rust accelerator (experimental)
 
-The default installation remains Python-only. An optional PyO3 extension can
-accelerate ASCII TODO/FIXME marker counting in source inventory; non-ASCII
-source always uses the Python reference implementation, preserving Unicode
-semantics. No Rust compiler or native binary is required to use OMNORA.
+The default installation remains Python-only. The optional PyO3 extension in
+`crates/omnora-native/` accelerates two ASCII byte-processing operations used by
+source inventory: combined line/blank-line/TODO/FIXME summaries and standalone
+TODO/FIXME marker counting. Non-ASCII source always uses the Python reference
+implementation, preserving Unicode semantics. No Rust compiler or native
+binary is required to use OMNORA, and `omnora doctor` reports whether the
+extension is active.
 
 Build and install the accelerator from the repository root:
 
@@ -105,15 +108,18 @@ maturin develop --release
 cd ../..
 ```
 
-Run the informational comparison benchmark:
+Run the informational comparison benchmarks:
 
 ```bash
 python benchmarks/benchmark_native_markers.py --size-mib 8 --iterations 15
+python benchmarks/benchmark_native_source.py --size-mib 8 --iterations 15
 ```
 
-The benchmark verifies identical counts before reporting timings. Results are
+The benchmarks verify identical results before reporting timings. Results are
 machine-dependent and are not used as a pass/fail performance threshold.
 The extension remains optional; Python is the portable reference and fallback.
+See [`crates/omnora-native/README.md`](crates/omnora-native/README.md) for the
+native contract and CI commands.
 
 ## Python maintainability analysis
 
@@ -343,7 +349,7 @@ architecture, and security details.
 - Local SQLite storage with explicit initialization, schema migration, project registration, and project-health snapshot history.
 - Local store maintenance with activity history, integrity checks, verified SQLite backups, and bounded JSON export/import.
 - Typed in-process event bus, diagnostics, and metadata-only module registry.
-- Bounded source-tree inventory across common language extensions.
+- Bounded source-tree inventory across common language extensions, with optional Rust acceleration for ASCII source summaries and marker counts.
 - Python AST maintainability analysis and structural duplicate candidates.
 - Combined text/JSON/SARIF project health reports.
 - Static Python test discovery and bounded JUnit XML ingestion.
@@ -391,11 +397,18 @@ core capabilities are available through the web interface.
 
 ## Rust optimization stage
 
-The first native experiment is deliberately narrow: an optional Rust marker
-counter behind the existing Python inspector. It does not replace directory
-walking, file limits, decoding, AST analysis, or any public Python API. Broader
-Rust work requires repeatable benchmark evidence and equivalent correctness
-tests before it can be adopted.
+The experimental native scope is intentionally narrow: optional Rust
+accelerators for ASCII source summaries (lines, blank lines, TODO/FIXME
+markers) and marker counting behind the existing Python inspector. The
+extension exposes a versioned API and stays optional; it does not replace
+directory walking, file limits, decoding, AST analysis, or any public Python
+API. Python remains the correctness oracle and handles all non-ASCII input.
+
+Native changes are validated by Rust unit tests, Python parity/fallback tests,
+and cross-platform CI on Linux, Windows, and macOS. The informational
+benchmarks provide reproducible evidence before additional hot paths are
+considered. Broader Rust work requires the same benchmark evidence and
+equivalent correctness tests before it can be adopted.
 
 ## Privacy and safety
 
