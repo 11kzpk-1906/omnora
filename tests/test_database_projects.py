@@ -51,6 +51,14 @@ def test_registration_requires_existing_directory(tmp_path: Path) -> None:
         database.register_project(tmp_path / "missing")
 
 
+def test_registration_rejects_parent_directory_segments(tmp_path: Path) -> None:
+    database = Database(tmp_path / "omnora.db")
+    database.initialize()
+
+    with pytest.raises(ValueError, match="parent-directory"):
+        database.register_project(tmp_path / "sample-project" / "..")
+
+
 def test_registration_rejects_file_paths(tmp_path: Path) -> None:
     database = Database(tmp_path / "omnora.db")
     database.initialize()

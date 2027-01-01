@@ -189,6 +189,8 @@ class Database:
         """Register an existing directory without reading or changing its contents."""
         self._require_schema(3, "Project registration")
         supplied_path = Path(project_path).expanduser()
+        if ".." in supplied_path.parts:
+            raise ValueError("Project path must not contain parent-directory segments.")
         try:
             if not supplied_path.is_dir():
                 raise ValueError("Project path must be an existing directory.")
