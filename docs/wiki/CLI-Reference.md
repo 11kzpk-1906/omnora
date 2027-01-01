@@ -93,11 +93,14 @@ omnora integrity --format json
 omnora activity --limit 20
 omnora activity --type snapshot.saved --format json
 omnora backup ./backups/omnora.sqlite3
+omnora restore-backup ./backups/omnora.sqlite3
+omnora prune --keep-snapshots 20 --keep-activity 500
+omnora prune --older-than-days 90 --apply
 omnora export-data ./backups/omnora-export.json
 omnora import-data ./backups/omnora-export.json
 ```
 
-`backup` and `export-data` refuse to replace an existing destination unless `--overwrite` is passed. Backups are verified before being moved into place. JSON exports are bounded to 50 MB and include registrations, snapshots, and activity; review them before sharing. Imports validate the entire bundle before a transactional, duplicate-skipping merge. All maintenance commands operate locally and never use the network.
+`backup` and `export-data` refuse to replace an existing destination unless `--overwrite` is passed. Backups are verified before being moved into place. `restore-backup` verifies the backup, migrates older schema versions, and preserves the current store as a timestamped pre-restore copy unless `--no-pre-restore-backup` is passed. `prune` previews matching old snapshots and activity by default; `--apply` deletes them. `--keep-snapshots` matches snapshots beyond the newest N per project path, `--keep-activity` matches activity events beyond the newest N overall, and `--older-than-days` matches records older than a cutoff; a record matched by any supplied rule is removed. JSON exports are bounded to 50 MB and include registrations, snapshots, and activity; review them before sharing. Imports validate the entire bundle before a transactional, duplicate-skipping merge. All maintenance commands operate locally and never use the network.
 
 ## Output formats
 
