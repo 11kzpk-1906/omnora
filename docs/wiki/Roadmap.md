@@ -25,15 +25,17 @@ This roadmap separates the current repository state from future direction. It is
 
 Further work may include retention policies and dedicated restore workflows.
 
-### Desktop — active development
+### Desktop - active development
 
 - React + TypeScript frontend.
-- Tauri 2 native host.
+- Tauri 2 native host with platform application icons.
 - Project and diagnostics UI foundations.
+- Project registration through the managed Python sidecar bridge.
 - Theme preferences.
-- Python process/IPC bridge.
+- Python process/IPC bridge with bounded requests, response timeout, crash recovery for read-only calls, and graceful shutdown.
+- Three-OS native CI covering bridge protocol tests, Rust formatting, Clippy, and sidecar tests.
 
-Before calling the desktop production-ready, validate end-to-end integration and native builds on Windows, macOS, and Linux.
+Before calling the desktop production-ready, validate the remaining end-to-end project workflows and package native builds on Windows, macOS, and Linux.
 
 ### Rust - experimental stage implemented
 

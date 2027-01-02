@@ -1,7 +1,9 @@
 """Bounded JSON-lines bridge for the native OMNORA desktop host.
 
-The bridge is intentionally narrow: it exposes read-only status and analysis
-operations, never executes project code, and never writes to project files.
+The bridge is intentionally narrow: it exposes status, analysis, and project
+registration operations. It never executes project code, and project
+registration only updates the local OMNORA registry without scanning or
+modifying project files.
 """
 
 from __future__ import annotations
@@ -21,10 +23,76 @@ from omnora.intelligence.inspector import inspect_project
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_RESPONSE_BYTES = 1024 * 1024
 MAX_PATH_CHARS = 4_096
+MAX_NAME_CHARS = 256
 
 
 class BridgeRequestError(ValueError):
     """A malformed or unsupported desktop bridge request."""
+
+    def __init__(self, message: str, *, code: str = "invalid_request") -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _required_path(params: dict[str, Any]) -> str:
+    root = params.get("path")
+    if not isinstance(root, str) or not root.strip():
+        raise BridgeRequestError("A project path is required.")
+    if len(root) > MAX_PATH_CHARS:
+        raise BridgeRequestError("The project path exceeds the supported length.")
+    return root
+
+
+def _register_project(params: dict[str, Any]) -> dict[str, Any]:
+    if set(params) - {"path", "name"}:
+        raise BridgeRequestError("Request contains unsupported parameters.")
+    root = _required_path(params)
+    name = params.get("name")
+    if name is not None:
+        if not isinstance(name, str):
+            raise BridgeRequestError("Project name must be a string.")
+        if len(name) > MAX_NAME_CHARS:
+            raise BridgeRequestError("The project name exceeds the supported length.")
+
+    try:
+        database = Database(load_config().database_path)
+        schema_version = database.schema_version()
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        print(
+            "OMNORA desktop bridge could not open the local database.",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise BridgeRequestError(
+            "The local OMNORA database could not be opened.",
+            code="operation_failed",
+        ) from None
+    if schema_version < 3:
+        raise BridgeRequestError(
+            "Local database is not initialized; run 'omnora init' first.",
+            code="not_initialized",
+        )
+    try:
+        project = database.register_project(Path(root), name=name)
+    except ValueError as exc:
+        code = "conflict" if "already registered" in str(exc) else "invalid_request"
+        raise BridgeRequestError(str(exc), code=code) from exc
+    except (OSError, RuntimeError, sqlite3.Error):
+        print(
+            "OMNORA desktop bridge could not update the project registry.",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise BridgeRequestError(
+            "The local project registry could not be updated.",
+            code="operation_failed",
+        ) from None
+    return {
+        "id": project.project_id,
+        "name": project.name,
+        "path": project.project_path,
+        "created_at": project.created_at,
+    }
 
 
 def _registered_projects() -> tuple[bool, list[dict[str, Any]]]:
@@ -48,7 +116,7 @@ def _registered_projects() -> tuple[bool, list[dict[str, Any]]]:
 
 
 def _dispatch(method: str, params: dict[str, Any]) -> dict[str, Any]:
-    """Dispatch one explicitly allowed, read-only operation."""
+    """Dispatch one explicitly allowed operation."""
     if method == "health":
         initialized, _projects = _registered_projects()
         return {
@@ -81,11 +149,7 @@ def _dispatch(method: str, params: dict[str, Any]) -> dict[str, Any]:
         return {"registered_projects": projects}
 
     if method == "inspect_project":
-        root = params.get("path")
-        if not isinstance(root, str) or not root.strip():
-            raise BridgeRequestError("A project path is required.")
-        if len(root) > MAX_PATH_CHARS:
-            raise BridgeRequestError("The project path exceeds the supported length.")
+        root = _required_path(params)
         report = inspect_project(Path(root))
         return {
             "root": str(report.root),
@@ -96,6 +160,9 @@ def _dispatch(method: str, params: dict[str, Any]) -> dict[str, Any]:
             "files_skipped": report.files_skipped,
             "extension_counts": dict(report.extension_counts),
         }
+
+    if method == "register_project":
+        return _register_project(params)
 
     raise BridgeRequestError("Unsupported bridge method.")
 
@@ -125,7 +192,10 @@ def process_request(raw_line: bytes) -> bytes:
         response = {
             "id": request_id,
             "ok": False,
-            "error": {"code": "invalid_request", "message": str(exc)},
+            "error": {
+                "code": exc.code if isinstance(exc, BridgeRequestError) else "invalid_request",
+                "message": str(exc),
+            },
         }
     except Exception:
         # Keep exception details out of the protocol; diagnostics belong on stderr.

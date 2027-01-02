@@ -29,9 +29,11 @@ The exact feature completeness can change; inspect the current source and CI bef
 
 ## Python integration
 
-The desktop bridge is designed around a persistent Python child process, bounded JSON-lines messages, and Tauri IPC. This keeps Python as the primary application logic while allowing the desktop interface to request supported operations.
+The Tauri host manages a persistent Python child process over bounded JSON-lines messages and exposes it to the frontend through a narrow Tauri IPC command. This keeps Python as the primary application logic while allowing the desktop interface to request explicitly allowed operations: status, dashboard, project listing, source inspection, and project registration.
 
-The bridge is an evolving internal interface. Keep requests bounded, validate inputs at the boundary, and avoid exposing arbitrary command execution.
+Project registration only updates the local OMNORA registry; it never scans or modifies project files. Read-only bridge calls recover after an unexpected sidecar exit, while registration is not retried automatically. The host enforces request/response size limits and a response timeout, starts the sidecar without a Windows console window, and stops it when the app exits. Python executable resolution prefers `OMNORA_PYTHON`, then a nearby `.venv`, then the platform default.
+
+The bridge remains an internal interface. Keep requests bounded, validate inputs at the boundary, and avoid exposing arbitrary command execution.
 
 ## Development
 
