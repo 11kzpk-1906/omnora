@@ -25,6 +25,7 @@ export async function registerProject(
     } catch (error) {
       throw new Error(
         typeof error === 'string' && error ? error : 'Registration failed.',
+        { cause: error },
       )
     }
   }
