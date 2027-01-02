@@ -1,9 +1,9 @@
 """Bounded JSON-lines bridge for the native OMNORA desktop host.
 
-The bridge is intentionally narrow: it exposes status, analysis, and project
-registration operations. It never executes project code, and project
-registration only updates the local OMNORA registry without scanning or
-modifying project files.
+The bridge is intentionally narrow: it exposes status, analysis, explicit
+local-database initialization, and project registration operations. It never
+executes project code, and project registration only updates the local OMNORA
+registry without scanning or modifying project files.
 """
 
 from __future__ import annotations
@@ -41,6 +41,26 @@ def _required_path(params: dict[str, Any]) -> str:
     if len(root) > MAX_PATH_CHARS:
         raise BridgeRequestError("The project path exceeds the supported length.")
     return root
+
+
+def _initialize_storage(params: dict[str, Any]) -> dict[str, Any]:
+    if params:
+        raise BridgeRequestError("Request contains unsupported parameters.")
+    try:
+        database = Database(load_config().database_path)
+        database.initialize()
+        schema_version = database.schema_version()
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        print(
+            "OMNORA desktop bridge could not initialize the local database.",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise BridgeRequestError(
+            "The local OMNORA database could not be initialized.",
+            code="operation_failed",
+        ) from None
+    return {"database_initialized": True, "schema_version": schema_version}
 
 
 def _register_project(params: dict[str, Any]) -> dict[str, Any]:
@@ -149,8 +169,15 @@ def _dispatch(method: str, params: dict[str, Any]) -> dict[str, Any]:
         return {"registered_projects": projects}
 
     if method == "inspect_project":
+        if set(params) - {"path"}:
+            raise BridgeRequestError("Request contains unsupported parameters.")
         root = _required_path(params)
-        report = inspect_project(Path(root))
+        try:
+            report = inspect_project(Path(root))
+        except (OSError, ValueError) as exc:
+            raise BridgeRequestError(
+                "Project path must be an existing directory."
+            ) from exc
         return {
             "root": str(report.root),
             "files_analyzed": report.files_analyzed,
@@ -163,6 +190,9 @@ def _dispatch(method: str, params: dict[str, Any]) -> dict[str, Any]:
 
     if method == "register_project":
         return _register_project(params)
+
+    if method == "initialize_storage":
+        return _initialize_storage(params)
 
     raise BridgeRequestError("Unsupported bridge method.")
 

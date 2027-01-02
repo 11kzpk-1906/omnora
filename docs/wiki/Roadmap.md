@@ -29,8 +29,11 @@ Further work may include retention policies and dedicated restore workflows.
 
 - React + TypeScript frontend.
 - Tauri 2 native host with platform application icons.
-- Project and diagnostics UI foundations.
-- Project registration through the managed Python sidecar bridge.
+- Project and diagnostics UI foundations with working Overview, Projects,
+  Diagnostics, and Settings views.
+- Explicit local-storage initialization onboarding.
+- Project registration and read-only project inspection through the managed
+  Python sidecar bridge.
 - Theme preferences.
 - Python process/IPC bridge with bounded requests, response timeout, crash recovery for read-only calls, and graceful shutdown.
 - Three-OS native CI covering bridge protocol tests, Rust formatting, Clippy, and sidecar tests.

@@ -17,9 +17,12 @@ The UI is intended to present local project information and analysis from OMNORA
 
 The repository currently includes frontend foundations for:
 
-- Dashboard and application shell.
-- Registered project listing and registration dialog.
-- Diagnostics visualization.
+- Dashboard and application shell with Overview, Projects, Diagnostics, and
+  Settings navigation.
+- Explicit local-storage initialization onboarding.
+- Registered project listing, registration dialog, and bounded read-only
+  project inspection.
+- Diagnostics visualization with on-demand refresh.
 - API connection/status integration.
 - Theme preferences (light, dark, and system).
 - Shared UI components and utility modules.
@@ -29,9 +32,9 @@ The exact feature completeness can change; inspect the current source and CI bef
 
 ## Python integration
 
-The Tauri host manages a persistent Python child process over bounded JSON-lines messages and exposes it to the frontend through a narrow Tauri IPC command. This keeps Python as the primary application logic while allowing the desktop interface to request explicitly allowed operations: status, dashboard, project listing, source inspection, and project registration.
+The Tauri host manages a persistent Python child process over bounded JSON-lines messages and exposes it to the frontend through a narrow Tauri IPC command. This keeps Python as the primary application logic while allowing the desktop interface to request explicitly allowed operations: status, dashboard, project listing, source inspection, explicit local-database initialization, and project registration.
 
-Project registration only updates the local OMNORA registry; it never scans or modifies project files. Read-only bridge calls recover after an unexpected sidecar exit, while registration is not retried automatically. The host enforces request/response size limits and a response timeout, starts the sidecar without a Windows console window, and stops it when the app exits. Python executable resolution prefers `OMNORA_PYTHON`, then a nearby `.venv`, then the platform default.
+Project registration only updates the local OMNORA registry; it never scans or modifies project files. Source inspection is bounded and read-only, and local storage is initialized only when the user explicitly requests it. Read-only bridge calls recover after an unexpected sidecar exit, while registration and initialization are not retried automatically. The host enforces request/response size limits and a response timeout, starts the sidecar without a Windows console window, and stops it when the app exits. Python executable resolution prefers `OMNORA_PYTHON`, then a nearby `.venv`, then the platform default.
 
 The bridge remains an internal interface. Keep requests bounded, validate inputs at the boundary, and avoid exposing arbitrary command execution.
 

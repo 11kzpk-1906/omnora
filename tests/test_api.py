@@ -126,3 +126,51 @@ def test_dashboard_degrades_when_database_file_is_corrupt(client) -> None:
     assert payload["projects"] == 0
     assert payload["registered_projects"] == []
 
+
+def test_initialize_endpoint_creates_local_database(client) -> None:
+    test_client, _tmp_path = client
+
+    response = test_client.post("/api/initialize")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload == {"database_initialized": True, "schema_version": 4}
+    health = test_client.get("/api/health").json()
+    assert health["database_initialized"] is True
+
+
+def test_initialize_endpoint_hides_storage_errors(client, monkeypatch) -> None:
+    import omnora.api.app as api_module
+
+    test_client, _tmp_path = client
+
+    class BrokenDatabase:
+        def __init__(self, _path) -> None:
+            raise OSError("private database detail")
+
+    monkeypatch.setattr(api_module, "Database", BrokenDatabase)
+    response = test_client.post("/api/initialize")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "The local OMNORA database could not be initialized."
+
+
+def test_inspect_endpoint_returns_bounded_summary(client, tmp_path) -> None:
+    test_client, _tmp_path = client
+    project = tmp_path / "sample"
+    project.mkdir()
+    (project / "main.py").write_text("print('hello')  # TODO: review\n", encoding="utf-8")
+
+    response = test_client.post("/api/inspect", json={"path": str(project)})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["root"] == str(project.resolve())
+    assert payload["files_analyzed"] == 1
+    assert payload["todo_markers"] == 1
+    assert payload["extension_counts"] == {".py": 1}
+
+    for invalid in ("", "   ", "x" * 4_097, str(tmp_path / "missing")):
+        failed = test_client.post("/api/inspect", json={"path": invalid})
+        assert failed.status_code == 400
+

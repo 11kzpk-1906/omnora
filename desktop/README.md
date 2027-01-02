@@ -93,6 +93,14 @@ and macOS).
 - **Panels**: registered projects (from the local registry) and per-check
   diagnostics (name, status, details) are rendered from the API payload;
   both degrade to guidance text when the API is offline.
+- **Desktop views**: Overview, Projects, Diagnostics, and Settings are
+  reachable from the sidebar. Projects supports local-storage onboarding,
+  project registration, and bounded read-only inspection with visible
+  counters and source-file totals; Diagnostics can be refreshed on demand;
+  Settings exposes the local theme preference and privacy notes.
+- **Run analysis**: when local storage is initialized and at least one
+  project is registered, the Overview action opens Projects and inspects the
+  first registered project through the managed backend.
 
 
 ## UI foundation
@@ -133,9 +141,11 @@ $env:OMNORA_PYTHON = "C:\\Path\\To\\Python\\python.exe"
 
 The bridge uses bounded JSON-lines messages over stdin/stdout. Its allowlist
 contains health, dashboard, project-list, explicit-path source inspection,
-and project registration. Registration updates only the OMNORA local
-registry; project code is never executed, project files are never modified or
-uploaded, and the bridge does not initialize the database implicitly.
+project registration, and explicit local-database initialization. Registration
+updates only the OMNORA local registry; project code is never executed, project
+files are never modified or uploaded, and the bridge never initializes the
+database implicitly. Local storage is created only after an explicit
+`initialize_storage` request from the desktop UI.
 Standard output is reserved for protocol messages; diagnostic messages are
 sent to standard error.
 
