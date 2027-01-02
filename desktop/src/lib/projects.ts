@@ -6,13 +6,29 @@ export interface RegisterProjectInput {
 }
 
 /**
- * Register a project through the local Python API.
- * Kept separate from lib/api.ts (read-only dashboard calls) so the
- * native-bridge transport can adopt writes independently.
+ * Register a project through the local Python backend.
+ * In the native desktop shell this uses the managed Tauri sidecar bridge;
+ * in browser development it falls back to the local FastAPI endpoint.
  */
 export async function registerProject(
   input: RegisterProjectInput,
 ): Promise<RegisteredProject> {
+  const invoke = window.__TAURI__?.core?.invoke
+  if (invoke) {
+    const name = input.name?.trim()
+    const params = name ? { path: input.path, name } : { path: input.path }
+    try {
+      return await invoke<RegisteredProject>('omnora_bridge_call', {
+        method: 'register_project',
+        params,
+      })
+    } catch (error) {
+      throw new Error(
+        typeof error === 'string' && error ? error : 'Registration failed.',
+      )
+    }
+  }
+
   const response = await fetch('/api/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

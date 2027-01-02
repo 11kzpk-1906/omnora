@@ -41,6 +41,12 @@ OMNORA is pre-alpha; APIs may change between releases.
   summaries (lines, blank lines, TODO/FIXME markers) and marker counts, with
   Python fallback, diagnostics status, parity tests, benchmarks, and
   cross-platform Rust CI.
+- Desktop stabilization: Tauri application icons for Windows, macOS, and
+  Linux; project registration over the native Python sidecar bridge;
+  restarted read-only sidecar calls after crashes, bounded response timing,
+  console-free Windows sidecar launch, and graceful child shutdown; expanded
+  three-OS native CI running bridge protocol tests, formatting, Clippy, and
+  Rust/Python sidecar tests after building the frontend.
 
 ### Fixed
 
@@ -48,3 +54,5 @@ OMNORA is pre-alpha; APIs may change between releases.
   pip extra; the fuller local tool set remains a uv dependency-group).
 - Workflow cache poisoning: pull-request jobs run in a separate workflow
   without any cache; only trusted `push`/`workflow_dispatch` runs use it.
+- Native desktop CI now builds the frontend before `cargo check`, so Tauri's
+  build-time context resolves `../dist` on a clean checkout.
