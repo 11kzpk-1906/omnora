@@ -16,12 +16,13 @@ use tauri::{Manager, RunEvent, State};
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
-const ALLOWED_METHODS: [&str; 5] = [
+const ALLOWED_METHODS: [&str; 6] = [
     "health",
     "dashboard",
     "list_projects",
     "inspect_project",
     "register_project",
+    "initialize_storage",
 ];
 
 #[cfg(windows)]
@@ -451,6 +452,26 @@ mod tests {
         let error = bridge
             .call("register_project", json!({}))
             .expect_err("missing path");
+        assert!(error.contains("project path"), "{error}");
+
+        let health = bridge
+            .call("health", json!({}))
+            .expect("sidecar stays alive");
+        assert_eq!(health["status"], "healthy");
+    }
+
+    #[test]
+    fn bridge_allows_initialize_and_inspection_operations_with_validation() {
+        let mut bridge = PythonBridge::default();
+
+        let error = bridge
+            .call("initialize_storage", json!({"path": "unexpected"}))
+            .expect_err("unsupported initialize parameters");
+        assert!(error.contains("unsupported parameters"), "{error}");
+
+        let error = bridge
+            .call("inspect_project", json!({}))
+            .expect_err("missing inspection path");
         assert!(error.contains("project path"), "{error}");
 
         let health = bridge

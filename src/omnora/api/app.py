@@ -1,6 +1,7 @@
 """Local FastAPI application exposing read-only OMNORA status."""
 
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -11,6 +12,9 @@ from omnora import __version__
 from omnora.core.config import load_config
 from omnora.core.database import Database
 from omnora.core.diagnostics import run_diagnostics
+from omnora.intelligence.inspector import inspect_project
+
+MAX_INSPECT_PATH_CHARS = 4_096
 
 app = FastAPI(
     title="OMNORA API",
@@ -53,6 +57,12 @@ class RegisterProjectRequest(BaseModel):
     name: str | None = None
 
 
+class InspectProjectRequest(BaseModel):
+    """Payload for read-only source inspection of an explicit local directory."""
+
+    path: str
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     initialized, _projects = _registered_projects()
@@ -81,6 +91,49 @@ def dashboard() -> dict[str, Any]:
         "diagnostics": diagnostics,
         "issues": issues,
         "system_status": "ready" if issues == 0 else "warning",
+    }
+
+
+@app.post("/api/initialize")
+def initialize_storage() -> dict[str, Any]:
+    """Explicitly create or upgrade the local OMNORA database."""
+    try:
+        database = Database(load_config().database_path)
+        database.initialize()
+        schema_version = database.schema_version()
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="The local OMNORA database could not be initialized.",
+        ) from exc
+    return {"database_initialized": True, "schema_version": schema_version}
+
+
+@app.post("/api/inspect")
+def inspect_project_endpoint(request: InspectProjectRequest) -> dict[str, Any]:
+    """Summarize supported source files in an explicit local directory."""
+    if not request.path.strip():
+        raise HTTPException(status_code=400, detail="A project path is required.")
+    if len(request.path) > MAX_INSPECT_PATH_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail="The project path exceeds the supported length.",
+        )
+    try:
+        report = inspect_project(Path(request.path))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Project path must be an existing directory.",
+        ) from exc
+    return {
+        "root": str(report.root),
+        "files_analyzed": report.files_analyzed,
+        "lines_total": report.lines_total,
+        "blank_lines": report.blank_lines,
+        "todo_markers": report.todo_markers,
+        "files_skipped": report.files_skipped,
+        "extension_counts": dict(report.extension_counts),
     }
 
 

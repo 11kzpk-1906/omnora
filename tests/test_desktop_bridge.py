@@ -196,6 +196,30 @@ def test_bridge_handles_database_read_errors_without_exposing_details(monkeypatc
     assert response["result"]["database_initialized"] is False
 
 
+def test_bridge_inspection_rejects_unsupported_params_and_missing_directories(
+    tmp_path: Path,
+) -> None:
+    extra = json.loads(
+        process_request(
+            b'{"id":1,"method":"inspect_project","params":{"path":".","other":true}}'
+        )
+    )
+    assert extra["ok"] is False
+    assert extra["error"]["code"] == "invalid_request"
+
+    request = json.dumps(
+        {
+            "id": 2,
+            "method": "inspect_project",
+            "params": {"path": str(tmp_path / "missing")},
+        }
+    ).encode()
+    missing = json.loads(process_request(request))
+    assert missing["ok"] is False
+    assert missing["error"]["code"] == "invalid_request"
+    assert missing["error"]["message"] == "Project path must be an existing directory."
+
+
 def test_bridge_rejects_overlong_project_path() -> None:
     request = json.dumps(
         {
@@ -284,6 +308,58 @@ def test_bridge_registers_initialized_project_without_touching_files(
     assert duplicate["ok"] is False
     assert duplicate["error"]["code"] == "conflict"
     assert "already registered" in duplicate["error"]["message"]
+
+
+def test_bridge_initializes_local_storage_only_when_requested(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from omnora import desktop_bridge
+
+    database_path = tmp_path / "omnora.sqlite3"
+    monkeypatch.setattr(desktop_bridge, "load_config", lambda: _config_at(database_path))
+
+    health = json.loads(process_request(b'{"id":1,"method":"health"}'))
+    assert health["result"]["database_initialized"] is False
+    assert not database_path.exists()
+
+    initialized = json.loads(process_request(b'{"id":2,"method":"initialize_storage"}'))
+    assert initialized["ok"] is True
+    assert initialized["result"]["database_initialized"] is True
+    assert initialized["result"]["schema_version"] >= 3
+    assert database_path.exists()
+
+    health = json.loads(process_request(b'{"id":3,"method":"health"}'))
+    assert health["result"]["database_initialized"] is True
+
+
+def test_bridge_initialization_rejects_parameters_and_hides_failures(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from omnora import desktop_bridge
+
+    invalid = json.loads(
+        process_request(b'{"id":4,"method":"initialize_storage","params":{"path":"x"}}')
+    )
+    assert invalid["ok"] is False
+    assert invalid["error"]["code"] == "invalid_request"
+
+    class BrokenDatabase:
+        def __init__(self, _path: Path) -> None:
+            raise sqlite3.OperationalError("private database detail")
+
+        def initialize(self) -> None:  # pragma: no cover - initialization fails first
+            raise AssertionError("initialize should not run")
+
+    monkeypatch.setattr(desktop_bridge, "Database", BrokenDatabase)
+    monkeypatch.setattr(
+        desktop_bridge,
+        "load_config",
+        lambda: _config_at(tmp_path / "unavailable.sqlite3"),
+    )
+    failed = json.loads(process_request(b'{"id":5,"method":"initialize_storage"}'))
+    assert failed["ok"] is False
+    assert failed["error"]["code"] == "operation_failed"
+    assert "private database detail" not in json.dumps(failed)
 
 
 def test_bridge_registration_requires_initialized_database(

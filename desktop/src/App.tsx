@@ -1,35 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
-import { flexRender, type SortingState } from '@tanstack/react-table'
-import {
-  getCoreRowModel,
-  getSortedRowModel,
-  useLegacyTable,
-} from '@tanstack/react-table/legacy'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { DiagnosticsPanel } from './components/diagnostics-panel'
+import { DiagnosticsView } from './components/diagnostics-view'
+import { ProjectsTable, ProjectsView } from './components/projects-view'
 import { RegisterProjectDialog } from './components/register-project-dialog'
-import { Badge } from './components/ui/badge'
+import { SettingsView } from './components/settings-view'
 import { Button } from './components/ui/button'
 import { api, type RegisteredProject } from './lib/api'
 import { useThemeStore } from './lib/theme-store'
-
-const DiagnosticsChart = lazy(() => import('./components/diagnostics-chart'))
 import {
   Activity,
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ArrowUpRight,
   CheckCircle2,
-  CircleHelp,
   Command,
+  Database,
   FolderKanban,
   Gauge,
   LayoutDashboard,
   Monitor,
   Moon,
   Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
@@ -37,6 +30,8 @@ import {
   Zap,
 } from 'lucide-react'
 import './App.css'
+
+type Page = 'overview' | 'projects' | 'diagnostics' | 'settings'
 
 function greetingForHour(): string {
   const hour = new Date().getHours()
@@ -66,94 +61,31 @@ function StatCardSkeleton() {
   )
 }
 
-function ProjectsTable({ projects }: { projects: RegisteredProject[] }) {
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }])
-  const table = useLegacyTable({
-    data: projects,
-    columns: [
-      { accessorKey: 'name', header: 'Name' },
-      { accessorKey: 'path', header: 'Path' },
-      {
-        accessorKey: 'created_at',
-        header: 'Registered',
-        cell: (info) => {
-          const value = String(info.getValue())
-          const date = new Date(value)
-          return Number.isNaN(date.getTime())
-            ? value
-            : date.toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-        },
-      },
-    ],
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  })
-
-  return (
-    <div className="table-scroll">
-      <table className="projects-table">
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => {
-                const sorted = header.column.getIsSorted()
-                return (
-                  <th
-                    key={header.id}
-                    aria-sort={
-                      sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
-                    }
-                  >
-                    <button
-                      type="button"
-                      className="sort-button"
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {sorted === 'asc' ? (
-                        <ArrowUp size={12} aria-hidden="true" />
-                      ) : sorted === 'desc' ? (
-                        <ArrowDown size={12} aria-hidden="true" />
-                      ) : (
-                        <ArrowUpDown size={12} aria-hidden="true" />
-                      )}
-                    </button>
-                  </th>
-                )
-              })}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
 const navigation = [
-  { label: 'Overview', icon: LayoutDashboard },
-  { label: 'Projects', icon: FolderKanban },
-  { label: 'Diagnostics', icon: Activity },
+  { id: 'overview' as const, label: 'Overview', icon: LayoutDashboard },
+  { id: 'projects' as const, label: 'Projects', icon: FolderKanban },
+  { id: 'diagnostics' as const, label: 'Diagnostics', icon: Activity },
 ]
+
+const pageLabels: Record<Page, string> = {
+  overview: 'Overview',
+  projects: 'Projects',
+  diagnostics: 'Diagnostics',
+  settings: 'Settings',
+}
 
 function App() {
   const theme = useThemeStore((state) => state.theme)
   const cycleTheme = useThemeStore((state) => state.cycleTheme)
   const reduceMotion = useReducedMotion()
+  const queryClient = useQueryClient()
+  const [page, setPage] = useState<Page>('overview')
+  const [registerOpen, setRegisterOpen] = useState(false)
+  const [inspectionRequest, setInspectionRequest] = useState<{
+    project: RegisteredProject
+    token: number
+  } | null>(null)
+  const inspectionToken = useRef(0)
 
   const healthQuery = useQuery({
     queryKey: ['health'],
@@ -164,6 +96,15 @@ function App() {
     queryKey: ['dashboard'],
     queryFn: api.dashboard,
     refetchInterval: 10_000,
+  })
+  const initializeMutation = useMutation({
+    mutationFn: api.initializeStorage,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['health'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ])
+    },
   })
 
   const dashboard = dashboardQuery.data ?? null
@@ -177,9 +118,12 @@ function App() {
         : 'offline'
   const error =
     connection === 'offline' ? 'Unable to connect to the local OMNORA API.' : null
+  const offline = connection === 'offline'
+  const initialized = Boolean(dashboard?.database_initialized)
+  const needsInitialization =
+    connection === 'online' && dashboard !== null && !dashboard.database_initialized
 
   const showSkeleton = useDelayedLoading(connection === 'connecting' && dashboard === null)
-  const [registerOpen, setRegisterOpen] = useState(false)
 
   useEffect(() => {
     const root = document.documentElement
@@ -204,10 +148,101 @@ function App() {
         ? `Dashboard loaded. ${dashboard?.projects ?? 0} registered projects.`
         : 'Local OMNORA API is offline. Showing unavailable state.'
 
+  const addProjectDisabled = !initialized || offline
+  const firstRegisteredProject = dashboard?.registered_projects[0]
+
+  const runAnalysis = () => {
+    if (firstRegisteredProject) {
+      inspectionToken.current += 1
+      setInspectionRequest({
+        project: firstRegisteredProject,
+        token: inspectionToken.current,
+      })
+    }
+    setPage('projects')
+  }
+
+  let heading: ReactNode
+  if (page === 'overview') {
+    heading = (
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">MONITORING CENTER</div>
+          <h1>{greetingForHour()}</h1>
+          <p>Your systems, projects and diagnostics at a glance.</p>
+        </div>
+        <Button
+          onClick={runAnalysis}
+          disabled={!initialized || offline}
+          title={
+            offline
+              ? 'The local OMNORA backend is offline.'
+              : initialized
+                ? firstRegisteredProject
+                  ? `Inspect ${firstRegisteredProject.name}`
+                  : 'Add a project to analyze'
+                : 'Initialize local storage first.'
+          }
+        >
+          <Zap size={16} aria-hidden="true" /> Run analysis
+        </Button>
+      </div>
+    )
+  } else if (page === 'projects') {
+    heading = (
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">PROJECT REGISTRY</div>
+          <h1>Projects</h1>
+          <p>Inspect registered local projects without executing or modifying their files.</p>
+        </div>
+        <Button
+          onClick={() => setRegisterOpen(true)}
+          disabled={addProjectDisabled}
+          title={
+            offline
+              ? 'The local OMNORA backend is offline.'
+              : initialized
+                ? undefined
+                : 'Initialize local storage first.'
+          }
+        >
+          <Plus size={16} aria-hidden="true" /> Add project
+        </Button>
+      </div>
+    )
+  } else if (page === 'diagnostics') {
+    heading = (
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">RUNTIME CHECKS</div>
+          <h1>Diagnostics</h1>
+          <p>Review local runtime health, native acceleration, and storage readiness.</p>
+        </div>
+        <Button
+          onClick={() => void dashboardQuery.refetch()}
+          disabled={dashboardQuery.isFetching && dashboard === null}
+        >
+          <RefreshCw size={16} aria-hidden="true" /> Refresh diagnostics
+        </Button>
+      </div>
+    )
+  } else {
+    heading = (
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">PREFERENCES</div>
+          <h1>Settings</h1>
+          <p>Configure how OMNORA looks and review local workspace behavior.</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <main className="app-shell">
       <a className="skip-link" href="#main-content">
-        Skip to overview
+        Skip to main content
       </a>
       <aside className="sidebar">
         <div className="brand">
@@ -220,12 +255,13 @@ function App() {
 
         <div className="workspace-label">WORKSPACE</div>
         <nav>
-          {navigation.map(({ label, icon: Icon }, index) => (
+          {navigation.map(({ id, label, icon: Icon }) => (
             <button
               type="button"
-              className={`nav-item ${index === 0 ? 'active' : ''}`}
-              key={label}
-              aria-current={index === 0 ? 'page' : undefined}
+              className={`nav-item ${page === id ? 'active' : ''}`}
+              key={id}
+              aria-current={page === id ? 'page' : undefined}
+              onClick={() => setPage(id)}
             >
               <Icon size={18} aria-hidden="true" />
               {label}
@@ -234,7 +270,14 @@ function App() {
         </nav>
 
         <div className="sidebar-bottom">
-          <button type="button" className="nav-item"><Settings size={18} aria-hidden="true" /> Settings</button>
+          <button
+            type="button"
+            className={`nav-item ${page === 'settings' ? 'active' : ''}`}
+            aria-current={page === 'settings' ? 'page' : undefined}
+            onClick={() => setPage('settings')}
+          >
+            <Settings size={18} aria-hidden="true" /> Settings
+          </button>
           <div className="profile">
             <div className="avatar">O</div>
             <div><strong>Local Workspace</strong><span>Personal instance</span></div>
@@ -245,7 +288,7 @@ function App() {
       <section className="main-content" id="main-content" tabIndex={-1}>
         <header className="topbar">
           <nav className="breadcrumb" aria-label="Breadcrumb">
-            Workspace <span aria-hidden="true">/</span> Overview
+            Workspace <span aria-hidden="true">/</span> {pageLabels[page]}
           </nav>
           <div className="top-actions">
             <span className={`local-status ${connection}`}>
@@ -261,174 +304,186 @@ function App() {
             >
               <ThemeIcon size={19} aria-hidden="true" />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Help">
-              <CircleHelp size={19} aria-hidden="true" />
-            </Button>
           </div>
         </header>
 
-        <div className="dashboard" aria-busy={connection === 'connecting'}>
+        <div className="dashboard" aria-busy={connection === 'connecting' || initializeMutation.isPending}>
           <p role="status" className="sr-only">
             {statusMessage}
           </p>
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">MONITORING CENTER</div>
-              <h1>{greetingForHour()}</h1>
-              <p>Your systems, projects and diagnostics at a glance.</p>
-            </div>
-            <Button>
-              <Zap size={16} aria-hidden="true" /> Run analysis
-            </Button>
-          </div>
+          {heading}
 
-          <motion.section className="welcome-card" {...motionProps}>
-            <div>
-              <div className="welcome-tag"><ShieldCheck size={15} /> LOCAL-FIRST INTELLIGENCE</div>
-              <h2>Clarity over complexity.</h2>
-              <p>Understand your projects, identify potential risks and make better technical decisions.</p>
-              <span className="welcome-note">YOUR DATA STAYS ON YOUR MACHINE.</span>
-            </div>
-            <div className="welcome-graphic"><Gauge size={100} strokeWidth={0.8} /></div>
-          </motion.section>
-
-          <div className="section-heading">
-            <h3>System overview</h3>
-            <span>LIVE WORKSPACE</span>
-          </div>
-
-          <section className="stats-grid" aria-hidden={showSkeleton || undefined}>
-            {showSkeleton ? (
-              <>
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-              </>
-            ) : (
-              <>
-  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: 0 }}>
-    <div className="stat-top"><span>PROJECTS</span><FolderKanban size={18} /></div>
-    <strong>{dashboard?.projects ?? '—'}</strong>
-    <p>Registered projects</p>
-  </motion.article>
-
-  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.06 }}>
-    <div className="stat-top"><span>DIAGNOSTICS</span><Activity size={18} /></div>
-    <strong>{dashboard ? dashboard.diagnostics.length : '—'}</strong>
-    <p>Runtime checks reported</p>
-  </motion.article>
-
-  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.12 }}>
-    <div className="stat-top"><span>ISSUES DETECTED</span><AlertTriangle size={18} /></div>
-    <strong>{dashboard?.issues ?? '—'}</strong>
-    <p>Detected project issues</p>
-  </motion.article>
-
-  <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.18 }}>
-    <div className="stat-top"><span>API STATUS</span><CheckCircle2 size={18} /></div>
-    <strong className={`status-text ${connection}`}>
-      {connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline' : 'Connecting'}
-    </strong>
-    <p>{error ?? 'Local Python backend'}</p>
-  </motion.article>
-              </>
-            )}
-</section>
-
-          <section className="bottom-grid">
-            <article className="panel">
-              <div className="panel-heading">
-                <div><h3>Registered projects</h3><p>Local OMNORA registry</p></div>
-                <Button variant="ghost" size="sm" onClick={() => setRegisterOpen(true)}>
-                  <Plus size={14} aria-hidden="true" /> Add project
-                </Button>
-              </div>
-              {dashboard && dashboard.registered_projects.length > 0 ? (
-                <ProjectsTable projects={dashboard.registered_projects} />
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-icon"><Activity size={22} /></div>
-                  <strong>Nothing here yet</strong>
-                  <p>
-                    {dashboard
-                      ? 'Register a project with omnora register-project to see it here.'
-                      : 'Connect the local API to load registered projects.'}
+          {needsInitialization ? (
+            <section className="setup-banner" aria-labelledby="setup-title">
+              <div className="setup-banner-icon"><Database size={20} aria-hidden="true" /></div>
+              <div className="setup-banner-copy">
+                <strong id="setup-title">Local storage needs initialization</strong>
+                <p>
+                  Create the local OMNORA SQLite database to register and inspect projects.
+                  No project files are scanned during setup.
+                </p>
+                {initializeMutation.isError ? (
+                  <p className="form-error" role="alert">
+                    {initializeMutation.error instanceof Error
+                      ? initializeMutation.error.message
+                      : 'The local database could not be initialized.'}
                   </p>
-                </div>
-              )}
-            </article>
-
-            <div className="stack">
-            <article className="panel">
-              <div className="panel-heading">
-                <div><h3>Diagnostics</h3><p>Runtime checks from the local API</p></div>
+                ) : null}
               </div>
-              {dashboard && dashboard.diagnostics.length > 0 ? (
-                <>
-                  <Suspense
-                    fallback={<div className="skeleton" style={{ blockSize: 132 }} aria-hidden="true" />}
-                  >
-                    <DiagnosticsChart diagnostics={dashboard.diagnostics} />
-                  </Suspense>
-                  <ul className="diagnostic-list">
-                    {dashboard.diagnostics.map((item) => (
-                      <li key={item.name}>
-                        {item.status === 'ok' ? (
-                          <CheckCircle2 size={18} className="diag-ok" aria-hidden="true" />
-                        ) : (
-                          <AlertTriangle size={18} className="diag-warning" aria-hidden="true" />
-                        )}
-                        <div>
-                          <strong>
-                            {item.name}{' '}
-                            <Badge
-                              variant={item.status === 'ok' ? 'success' : 'warning'}
-                              className="diag-badge"
-                            >
-                              {item.status}
-                            </Badge>
-                          </strong>
-                          <span className="diag-details">{item.details}</span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-icon"><Activity size={22} aria-hidden="true" /></div>
-                  <strong>No diagnostics yet</strong>
-                  <p>
-                    {dashboard
-                      ? 'The API reported no diagnostic checks.'
-                      : 'Connect the local API to load diagnostic checks.'}
-                  </p>
-                </div>
-              )}
-            </article>
-
-            <article className="panel">
-              <div className="panel-heading">
-                <div><h3>Quick actions</h3><p>Get started with OMNORA</p></div>
-              </div>
-              <button
-                type="button"
-                className="action-row"
-                onClick={() => setRegisterOpen(true)}
+              <Button
+                onClick={() => initializeMutation.mutate()}
+                disabled={initializeMutation.isPending}
               >
-                <div className="action-icon"><FolderKanban size={18} /></div>
-                <div><strong>Add a project</strong><span>Register a local project</span></div>
-                <ArrowUpRight size={16} />
-              </button>
-              <button type="button" className="action-row">
-                <div className="action-icon"><Terminal size={18} /></div>
-                <div><strong>Run diagnostics</strong><span>Inspect project health</span></div>
-                <ArrowUpRight size={16} />
-              </button>
-            </article>
-            </div>
-          </section>
+                {initializeMutation.isPending ? 'Initializing...' : 'Initialize local storage'}
+              </Button>
+            </section>
+          ) : null}
+
+          {page === 'overview' ? (
+            <>
+              <motion.section className="welcome-card" {...motionProps}>
+                <div>
+                  <div className="welcome-tag"><ShieldCheck size={15} /> LOCAL-FIRST INTELLIGENCE</div>
+                  <h2>Clarity over complexity.</h2>
+                  <p>Understand your projects, identify potential risks and make better technical decisions.</p>
+                  <span className="welcome-note">YOUR DATA STAYS ON YOUR MACHINE.</span>
+                </div>
+                <div className="welcome-graphic"><Gauge size={100} strokeWidth={0.8} /></div>
+              </motion.section>
+
+              <div className="section-heading">
+                <h3>System overview</h3>
+                <span>LIVE WORKSPACE</span>
+              </div>
+
+              <section className="stats-grid" aria-hidden={showSkeleton || undefined}>
+                {showSkeleton ? (
+                  <>
+                    <StatCardSkeleton />
+                    <StatCardSkeleton />
+                    <StatCardSkeleton />
+                    <StatCardSkeleton />
+                  </>
+                ) : (
+                  <>
+                    <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: 0 }}>
+                      <div className="stat-top"><span>PROJECTS</span><FolderKanban size={18} /></div>
+                      <strong>{dashboard?.projects ?? '-'}</strong>
+                      <p>Registered projects</p>
+                    </motion.article>
+
+                    <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.06 }}>
+                      <div className="stat-top"><span>DIAGNOSTICS</span><Activity size={18} /></div>
+                      <strong>{dashboard ? dashboard.diagnostics.length : '-'}</strong>
+                      <p>Runtime checks reported</p>
+                    </motion.article>
+
+                    <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.12 }}>
+                      <div className="stat-top"><span>ISSUES DETECTED</span><AlertTriangle size={18} /></div>
+                      <strong>{dashboard?.issues ?? '-'}</strong>
+                      <p>Detected project issues</p>
+                    </motion.article>
+
+                    <motion.article className="stat-card" {...motionProps} transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.18 }}>
+                      <div className="stat-top"><span>API STATUS</span><CheckCircle2 size={18} /></div>
+                      <strong className={`status-text ${connection}`}>
+                        {connection === 'online' ? 'Online' : connection === 'offline' ? 'Offline' : 'Connecting'}
+                      </strong>
+                      <p>{error ?? 'Local Python backend'}</p>
+                    </motion.article>
+                  </>
+                )}
+              </section>
+
+              <section className="bottom-grid">
+                <article className="panel">
+                  <div className="panel-heading">
+                    <div><h3>Registered projects</h3><p>Local OMNORA registry</p></div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setRegisterOpen(true)}
+                      disabled={addProjectDisabled}
+                      title={
+                        offline
+                          ? 'The local OMNORA backend is offline.'
+                          : initialized
+                            ? undefined
+                            : 'Initialize local storage first.'
+                      }
+                    >
+                      <Plus size={14} aria-hidden="true" /> Add project
+                    </Button>
+                  </div>
+                  {dashboard && dashboard.registered_projects.length > 0 ? (
+                    <ProjectsTable projects={dashboard.registered_projects} />
+                  ) : (
+                    <div className="empty-state">
+                      <div className="empty-icon"><Activity size={22} /></div>
+                      <strong>
+                        {dashboard && !dashboard.database_initialized
+                          ? 'Local storage not initialized'
+                          : 'Nothing here yet'}
+                      </strong>
+                      <p>
+                        {dashboard
+                          ? dashboard.database_initialized
+                            ? 'Add a local project directory to see it here.'
+                            : 'Initialize local storage above to start registering projects.'
+                          : 'Connect the local backend to load registered projects.'}
+                      </p>
+                    </div>
+                  )}
+                </article>
+
+                <div className="stack">
+                  <DiagnosticsPanel diagnostics={dashboard?.diagnostics ?? []} />
+
+                  <article className="panel">
+                    <div className="panel-heading">
+                      <div><h3>Quick actions</h3><p>Get started with OMNORA</p></div>
+                    </div>
+                    <button
+                      type="button"
+                      className="action-row"
+                      onClick={() => setRegisterOpen(true)}
+                      disabled={addProjectDisabled}
+                    >
+                      <div className="action-icon"><FolderKanban size={18} /></div>
+                      <div><strong>Add a project</strong><span>Register a local project</span></div>
+                      <ArrowUpRight size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="action-row"
+                      onClick={() => setPage('diagnostics')}
+                    >
+                      <div className="action-icon"><Terminal size={18} /></div>
+                      <div><strong>Run diagnostics</strong><span>Inspect runtime health</span></div>
+                      <ArrowUpRight size={16} />
+                    </button>
+                  </article>
+                </div>
+              </section>
+            </>
+          ) : null}
+
+          {page === 'projects' ? (
+            <ProjectsView
+              projects={dashboard?.registered_projects ?? []}
+              initialized={initialized}
+              offline={offline}
+              onAddProject={() => setRegisterOpen(true)}
+              requestedInspection={inspectionRequest}
+              onInspectionHandled={() => setInspectionRequest(null)}
+            />
+          ) : null}
+
+          {page === 'diagnostics' ? (
+            <DiagnosticsView diagnostics={dashboard?.diagnostics ?? []} />
+          ) : null}
+
+          {page === 'settings' ? <SettingsView /> : null}
 
           <footer>OMNORA <span>•</span> LOCAL-FIRST BY DESIGN <span>•</span> DEVELOPMENT BUILD</footer>
         </div>

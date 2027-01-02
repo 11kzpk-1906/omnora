@@ -47,6 +47,10 @@ OMNORA is pre-alpha; APIs may change between releases.
   console-free Windows sidecar launch, and graceful child shutdown; expanded
   three-OS native CI running bridge protocol tests, formatting, Clippy, and
   Rust/Python sidecar tests after building the frontend.
+- Desktop essentials: explicit local-storage initialization onboarding,
+  working Overview/Projects/Diagnostics/Settings views, on-demand diagnostics
+  refresh, and bounded read-only project inspection through the native bridge
+  and local API (`POST /api/initialize`, `POST /api/inspect`).
 
 ### Fixed
 
